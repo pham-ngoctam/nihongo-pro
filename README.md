@@ -9,9 +9,9 @@ Trang web tĩnh (HTML/CSS/JS thuần, không cần build), giải thích bằng 
 | Lộ trình học | 6 cấp (Nhập môn, N5–N1) × 10 bài; mỗi bài gồm từ vựng, ngữ pháp và bài kiểm tra 6 câu (đạt ≥ 5/6 để hoàn thành) |
 | Tra từ điển | Tra bằng kanji, kana, **romaji** (benkyou), **tiếng Việt** (có dấu/không dấu); kết quả gồm từ vựng, kanji, ngữ pháp; nút mở Mazii, Jisho, Weblio, Google Dịch |
 | Phân tích văn bản | Dán đoạn tiếng Nhật → tự thêm furigana, liệt kê nghĩa từ, âm Hán Việt của kanji, đọc to |
-| Từ vựng | ~430 từ theo cấp độ, đánh dấu đã thuộc, thêm vào thẻ ôn |
-| Kanji | ~200 chữ N5/N4 có **âm Hán Việt**, On, Kun, nghĩa, ví dụ; N3–N1 tổng hợp từ từ vựng |
-| Ngữ pháp | 120 mẫu: nghĩa, cách chia, ghi chú sắc thái, 2 ví dụ có dịch và nghe |
+| Từ vựng | ~8.000 từ N5–N1 theo danh sách JLPT của Jonathan Waller (N5 724, N4 676, N3 2.137, N2 1.825, N1 2.699) + 75 từ Nhập môn; có ô lọc |
+| Kanji | ~2.200 chữ N5–N1 (N5 79, N4 166, N3 367, N2 367, N1 1.232) có **âm Hán Việt**, On, Kun, nghĩa, từ ví dụ |
+| Ngữ pháp | Nhập môn 20, N5 65, N4 80, N3–N1 mỗi cấp 20 (đang bổ sung): nghĩa, cách chia, ghi chú, ví dụ có dịch và nghe |
 | Đọc hiểu | Bài đọc theo cấp, furigana bật/tắt, bản dịch, câu hỏi có giải thích |
 | Nghe hiểu | Hội thoại đọc bằng giọng tiếng Nhật của thiết bị, chỉnh tốc độ, hiện kịch bản sau khi trả lời |
 | Ôn tập thẻ từ | Lặp lại ngắt quãng (1 → 3 → 7 → 14 → 30 → 60 ngày) |
@@ -51,8 +51,10 @@ Bấm **Thi thử JLPT → Đề của bạn → Chép mẫu** để có mẫu �
 - `index.html` — khung trang, menu
 - `styles.css` — giao diện (máy tính & điện thoại)
 - `app.js` — toàn bộ logic: điều hướng, tra cứu, phân tích văn bản, luyện tập, thi thử, tiến độ, đồng bộ
-- `content.js` — từ vựng & ngữ pháp
-- `kanji.js` — kanji N5/N4 (Hán Việt, On, Kun)
+- `content.js` — từ vựng Nhập môn & ngữ pháp
+- `grammar-extra.js` — ngữ pháp bổ sung
+- `vocab.js` — từ vựng JLPT N5–N1
+- `kanji.js` — kanji N5–N1 (Hán Việt, On, Kun) — giấy phép CC BY-SA 4.0
 - `reading.js` — bài đọc & bài nghe luyện tập
 - `exam.js` — đề thi thử mô phỏng N5–N1
 - `config.js` — cấu hình Supabase (để trống = chế độ khách)
@@ -79,7 +81,13 @@ Tiến độ (XP, bài đã học, từ đã thuộc, thẻ ôn, lịch sử thi
 Khi chưa cấu hình, trang chạy chế độ khách, tiến độ lưu trong trình duyệt (có thể xuất/nhập file ở mục Tiến độ).
 
 ## Giới hạn hiện tại (nói rõ để bạn biết)
-- Kho nội dung là bộ khởi đầu có chọn lọc (~430 từ, 120 mẫu ngữ pháp, ~200 kanji, 12 bài đọc, 18 bài nghe, 5 đề mô phỏng rút gọn ~30 câu), chưa phải toàn bộ lượng kiến thức của JLPT. JLPT không công bố danh sách từ vựng/ngữ pháp chính thức; phân cấp ở đây mang tính tham khảo.
+- Từ vựng N5, N4 đã có nghĩa tiếng Việt; phần lớn từ N3–N1 tạm hiển thị nghĩa tiếng Anh (nhãn EN) và đang được dịch dần. Nghĩa kanji ngoài N5/N4 cũng đang là tiếng Anh; âm Hán Việt đã đầy đủ.
+- Ngữ pháp N3–N1 đang được bổ sung. JLPT không công bố danh sách từ vựng/ngữ pháp chính thức; phân cấp ở đây mang tính tham khảo.
 - Phần nghe dùng giọng đọc máy (text-to-speech) của thiết bị, không phải ghi âm người bản xứ; chất lượng phụ thuộc thiết bị/trình duyệt.
 - Phân tích văn bản dựa trên kho từ của trang và nhận diện động từ/tính từ chia ở mức cơ bản; từ không có trong kho được dẫn link sang từ điển trực tuyến.
 - Tỷ lệ đúng trong thi thử chỉ để tham khảo, không quy đổi được sang điểm chính thức của JLPT.
+
+## Nguồn dữ liệu & giấy phép
+- Danh sách từ vựng/kanji theo cấp JLPT: Jonathan Waller, https://www.tanos.co.uk/jlpt/ (CC BY), qua dự án open-anki-jlpt-decks (MIT).
+- Nghĩa tiếng Anh của từ: dựa trên JMdict; âm Hán Việt, On, Kun, nghĩa kanji: KANJIDIC2 — © Electronic Dictionary Research and Development Group, giấy phép CC BY-SA 4.0 (https://www.edrdg.org/edrdg/licence.html). Các file `vocab.js`, `kanji.js` được chia sẻ theo cùng giấy phép.
+- Nghĩa tiếng Việt, ngữ pháp, bài đọc, bài nghe, đề thi mô phỏng: biên soạn cho Nihongo Pro.
