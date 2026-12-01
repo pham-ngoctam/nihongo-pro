@@ -293,3 +293,5 @@ textarea{font-family:var(--jp);font-size:16px;resize:vertical}
 .pin-box{margin-top:12px}
 select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;font:inherit;color:inherit}
 .main-content>.eyebrow{display:block}
+.en-tag{display:inline-block;font:700 10px/1.4 "Be Vietnam Pro",sans-serif;font-style:normal;color:#6b5a1e;background:#fff3cf;border-radius:4px;padding:0 4px;vertical-align:1px}
+.kanji-tile[hidden],.vocab-table tr[hidden]{display:none}

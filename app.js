@@ -15,7 +15,13 @@ const LEVEL_INFO = {
   N2: { name: "JLPT N2", sub: "Trung cao cấp", desc: "Văn bản báo chí, công sở; ngữ pháp văn viết." },
   N1: { name: "JLPT N1", sub: "Cao cấp", desc: "Văn phong trang trọng, nghị luận, sắc thái tinh tế." }
 };
-const UNITS_PER_LEVEL = 10;
+// Từ vựng đầy đủ N5–N1 (vocab.js) thay cho bộ khởi đầu; Nhập môn giữ bộ biên soạn riêng
+(window.NP_VOCAB ? ["N5", "N4", "N3", "N2", "N1"] : []).forEach((lv) => { if (window.NP_VOCAB[lv]) C.vocab[lv] = window.NP_VOCAB[lv].map(([w, r, vi, en]) => [w, r, vi || "(EN) " + (en || "")]); });
+const WORDS_PER_UNIT = 25;
+const unitCount = (lv) => lv === "START" ? 10 : Math.max(1, Math.ceil((C.vocab[lv] || []).length / WORDS_PER_UNIT));
+const unitsDone = (lv) => P.completed.filter((x) => x.startsWith(lv + ":")).length;
+const isVi = (m) => !String(m).startsWith("(EN) ");
+const meanHTML = (m) => isVi(m) ? esc(m) : `<span class="en-tag" title="Chưa có nghĩa tiếng Việt — đang hiển thị nghĩa tiếng Anh">EN</span> ${esc(String(m).slice(5))}`;
 const STORE_KEY = "nihongoPro.v2";
 const EXAM_RUN_KEY = "nihongoPro.examRun";
 const CUSTOM_EXAM_KEY = "nihongoPro.customExams";
@@ -93,7 +99,7 @@ function touchStreak() {
 }
 function addXP(n) { P.xpBy[DEVICE_ID] = (P.xpBy[DEVICE_ID] || 0) + n; normalizeXP(P); touchStreak(); save(); }
 function currentLevel() {
-  for (let i = LEVELS.length - 1; i >= 0; i--) { const l = LEVELS[i]; if (P.completed.filter((x) => x.startsWith(l + ":")).length >= 5) return LEVELS[Math.min(i + 1, LEVELS.length - 1)]; }
+  for (let i = LEVELS.length - 1; i >= 0; i--) { const l = LEVELS[i]; if (unitsDone(l) >= Math.ceil(unitCount(l) / 2)) return LEVELS[Math.min(i + 1, LEVELS.length - 1)]; }
   return "START";
 }
 function renderTopStats() {
@@ -103,9 +109,10 @@ function renderTopStats() {
 
 /* ---------- từ điển nội bộ ---------- */
 const DICT = [];
-LEVELS.forEach((lv) => (C.vocab[lv] || []).forEach(([w, r, m]) => DICT.push({ w, r, m, lv, id: w + "|" + r })));
+const _ids = new Set();
+LEVELS.forEach((lv) => (C.vocab[lv] || []).forEach(([w, r, m]) => { const id = w + "|" + r; if (_ids.has(id)) return; _ids.add(id); DICT.push({ w, r, m, lv, id }); }));
 const KANJI_MAP = {};
-Object.keys(K).forEach((lv) => K[lv].forEach(([k, hv, on, kun, m, ex]) => { if (!KANJI_MAP[k]) KANJI_MAP[k] = { k, hv, on, kun, m, ex, lv }; }));
+Object.keys(K).forEach((lv) => K[lv].forEach(([k, hv, on, kun, vi, ex, en]) => { if (!KANJI_MAP[k]) KANJI_MAP[k] = { k, hv, on, kun, m: vi || en || "", vi: !!vi, ex: ex || "", lv }; }));
 const wordById = Object.fromEntries(DICT.map((d) => [d.id, d]));
 
 // Bảng ánh xạ cho phân tích văn bản: dạng nguyên + gốc chia của động từ / tính từ
@@ -113,14 +120,16 @@ const SURFACE = new Map(); const STEMS = new Map(); let MAXLEN = 1;
 const GODAN_NEXT = { "う": "わいうえおっ", "く": "かきくけこい", "ぐ": "がぎぐげごい", "す": "さしすせそ", "つ": "たちつてとっ", "ぬ": "なにぬねのん", "ぶ": "ばびぶべぼん", "む": "まみむめもん", "る": "らりるれろっ" };
 const IE_ROW = "いきぎしじちぢにひびぴみりえけげせぜてでねへべぺめれ";
 DICT.forEach((d) => {
-  const r = d.r.split("／")[0];
-  if (!SURFACE.has(d.w)) SURFACE.set(d.w, d);
-  MAXLEN = Math.max(MAXLEN, d.w.length);
-  if (!hasKanji(d.w) || d.w.length < 2) return;
-  const last = d.w.slice(-1), prev = d.w.slice(-2, -1);
-  if (last === "る" && IE_ROW.includes(prev)) STEMS.set(d.w.slice(0, -1), { d, next: null, rs: r.slice(0, -1) }); // nhóm 2
-  if (GODAN_NEXT[last]) STEMS.set(d.w.slice(0, -1) + "#" + last, { d, next: GODAN_NEXT[last], rs: r.slice(0, -1), stem: d.w.slice(0, -1) });
-  if (last === "い" && !"きれい".includes(d.w)) STEMS.set(d.w.slice(0, -1) + "#adj", { d, next: "くかけさそ", rs: r.slice(0, -1), stem: d.w.slice(0, -1) });
+  const r = d.r.split(/[／;、]\s*/)[0].replace(/^～/, "");
+  d.w.split(/;\s*/).map((f) => f.replace(/^～|～$/g, "")).filter(Boolean).forEach((w) => {
+    if (!SURFACE.has(w)) SURFACE.set(w, d);
+    MAXLEN = Math.max(MAXLEN, w.length);
+    if (!hasKanji(w) || w.length < 2) return;
+    const last = w.slice(-1), prev = w.slice(-2, -1);
+    if (last === "る" && IE_ROW.includes(prev)) STEMS.set(w.slice(0, -1), { d, next: null, rs: r.slice(0, -1), stem: w.slice(0, -1) }); // nhóm 2
+    if (GODAN_NEXT[last]) STEMS.set(w.slice(0, -1) + "#" + last, { d, next: GODAN_NEXT[last], rs: r.slice(0, -1), stem: w.slice(0, -1) });
+    if (last === "い" && !"きれい".includes(w)) STEMS.set(w.slice(0, -1) + "#adj", { d, next: "くかけさそ", rs: r.slice(0, -1), stem: w.slice(0, -1) });
+  });
 });
 const stemList = [...STEMS.values()].map((s) => ({ ...s, stem: s.stem || s.d.w.slice(0, -1) }));
 const stemByText = new Map(); stemList.forEach((s) => { if (!stemByText.has(s.stem)) stemByText.set(s.stem, []); stemByText.get(s.stem).push(s); });
@@ -132,7 +141,7 @@ function analyze(text) {
     let hit = null;
     for (let len = Math.min(MAXLEN, text.length - i); len >= 1; len--) {
       const s = text.substr(i, len);
-      if (SURFACE.has(s) && (len > 1 || hasKanji(s))) { hit = { t: "word", s, d: SURFACE.get(s), rs: SURFACE.get(s).r.split("／")[0] }; break; }
+      if (SURFACE.has(s) && (len > 1 || hasKanji(s))) { hit = { t: "word", s, d: SURFACE.get(s), rs: SURFACE.get(s).r.split(/[／;、]\s*/)[0].replace(/^～/, "") }; break; }
       const cands = stemByText.get(s);
       if (cands && hasKanji(s)) {
         const nx = text[i + len] || "";
@@ -221,7 +230,7 @@ function setLevel(lv) { ui.level = lv; store.set("nihongoPro.level", lv); }
 const levelChips = (attr, active, list = LEVELS) => `<div class="toolbar" role="tablist">${list.map((l) => `<button class="chip ${l === active ? "active" : ""}" ${attr}="${l}">${l === "START" ? "Nhập môn" : l}</button>`).join("")}</div>`;
 const pageHead = (eyebrow, title, lead) => `<span class="eyebrow">${eyebrow}</span><h1 class="page-title">${title}</h1>${lead ? `<p class="page-lead">${lead}</p>` : ""}`;
 const speakBtn = (text) => `<button class="icon-btn sm" data-say="${esc(text)}" aria-label="Nghe">🔊</button>`;
-function main(html) { const m = $("#main"); m.innerHTML = html + `<footer>© Nihongo Pro · Nội dung tự biên soạn, giải thích bằng tiếng Việt · Không liên kết với JLPT/JEES/Japan Foundation</footer>`; m.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+function main(html) { const m = $("#main"); m.innerHTML = html + `<footer>© Nihongo Pro · Giải thích bằng tiếng Việt · Không liên kết với JLPT/JEES/Japan Foundation<br>Dữ liệu: danh sách JLPT của Jonathan Waller (CC BY), JMdict & KANJIDIC2 © EDRDG (CC BY-SA 4.0)</footer>`; m.focus({ preventScroll: true }); window.scrollTo(0, 0); }
 
 /* ---------- các trang ---------- */
 const views = {};
@@ -255,9 +264,9 @@ views.home = () => {
   </section>`);
 };
 function levelCard(l) {
-  const done = P.completed.filter((x) => x.startsWith(l + ":")).length, i = LEVEL_INFO[l];
+  const done = unitsDone(l), n = unitCount(l), i = LEVEL_INFO[l];
   return `<article class="level-card"><span class="level-tag">${l === "START" ? "BEGINNER" : l}</span><h3>${i.name}</h3><b>${i.sub}</b><p>${i.desc}</p>
-  <div class="progress-track"><div class="progress-fill" style="width:${done * 10}%"></div></div><small class="muted">${done}/${UNITS_PER_LEVEL} bài</small>
+  <div class="progress-track"><div class="progress-fill" style="width:${done / n * 100}%"></div></div><small class="muted">${done}/${n} bài · ${(C.vocab[l] || []).length} từ · ${(C.grammar[l] || []).length} mẫu ngữ pháp${K[l] ? ` · ${K[l].length} kanji` : ""}</small>
   <a class="secondary-btn full" href="#/path/${l}">Mở lộ trình →</a></article>`;
 }
 
@@ -285,38 +294,39 @@ views.kanaquiz = () => {
 };
 
 /* Lộ trình */
+const unitTitle = (d) => d.grammar.length ? d.grammar.map((x) => esc(x[0])).join(" ／ ") : `Từ vựng ${esc(d.vocab[0] ? d.vocab[0][0] : "")} … ${esc(d.vocab.length ? d.vocab[d.vocab.length - 1][0] : "")}`;
 function unitData(lv, u) {
   const v = C.vocab[lv] || [], g = C.grammar[lv] || [];
-  const vs = Math.ceil(v.length / UNITS_PER_LEVEL), gs = g.length / UNITS_PER_LEVEL;
+  const n = unitCount(lv), vs = Math.ceil(v.length / n), gs = g.length / n;
   return { vocab: v.slice(u * vs, (u + 1) * vs), grammar: g.slice(Math.round(u * gs), Math.round((u + 1) * gs)) };
 }
 views.path = (lv) => {
   lv = LEVELS.includes(lv) ? lv : (ui.level === "START" || LEVELS.includes(ui.level) ? ui.level : "N5");
   setLevel(lv);
-  const rows = Array.from({ length: UNITS_PER_LEVEL }, (_, u) => {
+  const rows = Array.from({ length: unitCount(lv) }, (_, u) => {
     const d = unitData(lv, u), done = P.completed.includes(`${lv}:${u}`);
-    return `<a class="lesson-row" href="#/lesson/${lv}/${u}"><div class="lesson-num ${done ? "done" : ""}">${done ? "✓" : u + 1}</div><div><b>Bài ${u + 1} · ${d.grammar.map((x) => esc(x[0])).join(" ／ ")}</b><small>${d.vocab.length} từ vựng · ${d.grammar.length} mẫu ngữ pháp · bài kiểm tra 6 câu</small></div><span class="text-btn">${done ? "Ôn lại" : "Học"} →</span></a>`;
+    return `<a class="lesson-row" href="#/lesson/${lv}/${u}"><div class="lesson-num ${done ? "done" : ""}">${done ? "✓" : u + 1}</div><div><b>Bài ${u + 1} · ${unitTitle(d)}</b><small>${d.vocab.length} từ vựng · ${d.grammar.length} mẫu ngữ pháp · bài kiểm tra 6 câu</small></div><span class="text-btn">${done ? "Ôn lại" : "Học"} →</span></a>`;
   }).join("");
-  main(`${pageHead("LEARNING PATH", "Lộ trình học", "Mỗi cấp độ gồm 10 bài. Mỗi bài: từ vựng + ngữ pháp + bài kiểm tra ngắn. Đạt ≥ 5/6 câu để hoàn thành bài.")}
+  main(`${pageHead("LEARNING PATH", "Lộ trình học", "Mỗi bài khoảng 25 từ vựng kèm mẫu ngữ pháp và bài kiểm tra ngắn. Đạt ≥ 5/6 câu để hoàn thành bài.")}
   ${levelChips("data-path", lv)}
   <article class="content-card"><h2>${LEVEL_INFO[lv].name} — ${LEVEL_INFO[lv].sub}</h2><p class="muted">${LEVEL_INFO[lv].desc}</p>${lv === "START" ? `<p>👉 Bắt đầu bằng <a href="#/kana">bảng chữ cái Hiragana & Katakana</a> trước khi vào bài 1.</p>` : ""}</article>
   <section class="lesson-list">${rows}</section>`);
 };
 views.lesson = (lv, u) => {
-  u = +u; if (!LEVELS.includes(lv) || !(u >= 0 && u < UNITS_PER_LEVEL)) return go("#/path");
+  u = +u; if (!LEVELS.includes(lv) || !(u >= 0 && u < unitCount(lv))) return go("#/path");
   const d = unitData(lv, u);
-  main(`<a class="text-btn" href="#/path/${lv}">← ${LEVEL_INFO[lv].name}</a>${pageHead(lv + " · BÀI " + (u + 1), d.grammar.map((x) => esc(x[0])).join(" ／ "), "")}
+  main(`<a class="text-btn" href="#/path/${lv}">← ${LEVEL_INFO[lv].name}</a>${pageHead(lv + " · BÀI " + (u + 1), unitTitle(d), "")}
   <article class="content-card"><h2>① Từ vựng</h2><div class="table-wrap"><table class="vocab-table"><thead><tr><th>Từ</th><th>Cách đọc</th><th>Nghĩa</th><th></th></tr></thead><tbody>
   ${d.vocab.map((w) => vocabRow(w)).join("")}</tbody></table></div>
   <button class="secondary-btn" data-add-srs="${esc(d.vocab.map((w) => w[0] + "|" + w[1]).join("§"))}">＋ Thêm cả bài vào thẻ ôn tập</button></article>
-  <article class="content-card"><h2>② Ngữ pháp</h2>${d.grammar.map((g) => grammarCard(g, true)).join("")}</article>
+  ${d.grammar.length ? `<article class="content-card"><h2>② Ngữ pháp</h2>${d.grammar.map((g) => grammarCard(g, true)).join("")}</article>` : ""}
   <article class="content-card"><h2>③ Kiểm tra</h2><p class="muted">6 câu từ nội dung bài này. Đạt ≥ 5/6 để hoàn thành bài và nhận 20 XP.</p><a class="primary-btn" href="#/lessonquiz/${lv}/${u}">Làm bài kiểm tra →</a></article>
-  <div class="inline-actions">${u > 0 ? `<a class="ghost-btn dark" href="#/lesson/${lv}/${u - 1}">← Bài trước</a>` : ""}${u < UNITS_PER_LEVEL - 1 ? `<a class="ghost-btn dark" href="#/lesson/${lv}/${u + 1}">Bài sau →</a>` : ""}</div>`);
+  <div class="inline-actions">${u > 0 ? `<a class="ghost-btn dark" href="#/lesson/${lv}/${u - 1}">← Bài trước</a>` : ""}${u < unitCount(lv) - 1 ? `<a class="ghost-btn dark" href="#/lesson/${lv}/${u + 1}">Bài sau →</a>` : ""}</div>`);
 };
 views.lessonquiz = (lv, u) => {
   u = +u; const d = unitData(lv, u); if (!d.vocab.length) return go("#/path");
   const allV = C.vocab[lv], allG = LEVELS.flatMap((l) => C.grammar[l]);
-  const vq = sample(d.vocab, Math.min(4, d.vocab.length)).map((w, i) => i % 2 ? vocabQ(w, allV, "read") : vocabQ(w, allV, "mean"));
+  const vq = sample(d.vocab, Math.min(6 - Math.min(2, d.grammar.length), d.vocab.length)).map((w, i) => i % 2 ? vocabQ(w, allV, "read") : vocabQ(w, allV, "mean"));
   const gq = d.grammar.map((g) => grammarQ(g, allG));
   const qs = [...vq, ...gq].slice(0, 6);
   runQuiz({ title: `${lv} · Bài ${u + 1} — Kiểm tra`, back: `#/lesson/${lv}/${u}`, qs, xp: 2, tag: `lesson ${lv}:${u}`,
@@ -327,7 +337,7 @@ views.lessonquiz = (lv, u) => {
 };
 function vocabRow(w) {
   const id = w[0] + "|" + w[1], known = P.known.includes(id);
-  return `<tr><td class="jp-cell">${esc(w[0])}</td><td>${esc(w[1])}</td><td>${esc(w[2])}</td><td class="nowrap">${speakBtn(w[0])}<button class="icon-btn sm ${known ? "on" : ""}" data-known="${esc(id)}" aria-label="Đánh dấu đã thuộc" title="Đã thuộc">${known ? "✓" : "☆"}</button></td></tr>`;
+  return `<tr><td class="jp-cell">${esc(w[0])}</td><td>${esc(w[1])}</td><td>${meanHTML(w[2])}</td><td class="nowrap">${speakBtn(w[0])}<button class="icon-btn sm ${known ? "on" : ""}" data-known="${esc(id)}" aria-label="Đánh dấu đã thuộc" title="Đã thuộc">${known ? "✓" : "☆"}</button></td></tr>`;
 }
 function grammarCard(g, open) {
   const [p, m, f, n, ex] = g;
@@ -371,7 +381,7 @@ function renderDict(q) {
   const total = r.words.length + r.kanji.length + r.grammar.length;
   box.innerHTML = `${total ? "" : `<article class="content-card"><p>Không tìm thấy “${esc(q)}” trong kho của trang.</p></article>`}
   ${r.words.length ? `<article class="content-card"><h2>Từ vựng (${r.words.length})</h2><div class="table-wrap"><table class="vocab-table"><thead><tr><th>Từ</th><th>Cách đọc</th><th>Nghĩa</th><th>Cấp</th><th></th></tr></thead><tbody>
-   ${r.words.map((d) => `<tr><td class="jp-cell">${esc(d.w)}</td><td>${esc(d.r)}</td><td>${esc(d.m)}</td><td><span class="badge">${d.lv === "START" ? "入門" : d.lv}</span></td><td class="nowrap">${speakBtn(d.w)}<button class="icon-btn sm ${P.known.includes(d.id) ? "on" : ""}" data-known="${esc(d.id)}" title="Đã thuộc">${P.known.includes(d.id) ? "✓" : "☆"}</button></td></tr>`).join("")}</tbody></table></div></article>` : ""}
+   ${r.words.map((d) => `<tr><td class="jp-cell">${esc(d.w)}</td><td>${esc(d.r)}</td><td>${meanHTML(d.m)}</td><td><span class="badge">${d.lv === "START" ? "入門" : d.lv}</span></td><td class="nowrap">${speakBtn(d.w)}<button class="icon-btn sm ${P.known.includes(d.id) ? "on" : ""}" data-known="${esc(d.id)}" title="Đã thuộc">${P.known.includes(d.id) ? "✓" : "☆"}</button></td></tr>`).join("")}</tbody></table></div></article>` : ""}
   ${r.kanji.length ? `<article class="content-card"><h2>Kanji (${r.kanji.length})</h2><div class="kanji-grid">${r.kanji.map(kanjiTile).join("")}</div></article>` : ""}
   ${r.grammar.length ? `<article class="content-card"><h2>Ngữ pháp (${r.grammar.length})</h2>${r.grammar.map(({ g, l }) => `<div class="badge-line"><span class="badge">${l === "START" ? "入門" : l}</span></div>${grammarCard(g, false)}`).join("")}</article>` : ""}
   <article class="content-card"><h2>Tra thêm ở từ điển trực tuyến</h2>${externalLinks(q)}</article>`;
@@ -395,7 +405,7 @@ views.text = () => {
     t.split("").forEach((ch) => { if (KANJI_MAP[ch]) kj.set(ch, KANJI_MAP[ch]); });
     const unknownKanji = [...new Set(t.split("").filter((ch) => isKanji(ch) && !KANJI_MAP[ch] && !words.some((w) => w.w.includes(ch))))];
     $("#textOut").innerHTML = `<article class="content-card"><div class="reader ${ui.furigana ? "" : "no-furi"}">${furiganaHTML(t).replace(/\n/g, "<br>")}</div></article>
-    <article class="content-card"><h2>Từ vựng nhận diện (${words.length})</h2>${words.length ? `<div class="table-wrap"><table class="vocab-table"><tbody>${words.map((d) => `<tr><td class="jp-cell">${esc(d.w)}</td><td>${esc(d.r)}</td><td>${esc(d.m)}</td><td><span class="badge">${d.lv === "START" ? "入門" : d.lv}</span></td><td class="nowrap">${speakBtn(d.w)}<button class="icon-btn sm ${P.known.includes(d.id) ? "on" : ""}" data-known="${esc(d.id)}">${P.known.includes(d.id) ? "✓" : "☆"}</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Chưa nhận diện được từ nào.</p>`}</article>
+    <article class="content-card"><h2>Từ vựng nhận diện (${words.length})</h2>${words.length ? `<div class="table-wrap"><table class="vocab-table"><tbody>${words.map((d) => `<tr><td class="jp-cell">${esc(d.w)}</td><td>${esc(d.r)}</td><td>${meanHTML(d.m)}</td><td><span class="badge">${d.lv === "START" ? "入門" : d.lv}</span></td><td class="nowrap">${speakBtn(d.w)}<button class="icon-btn sm ${P.known.includes(d.id) ? "on" : ""}" data-known="${esc(d.id)}">${P.known.includes(d.id) ? "✓" : "☆"}</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Chưa nhận diện được từ nào.</p>`}</article>
     ${kj.size ? `<article class="content-card"><h2>Kanji & âm Hán Việt</h2><div class="kanji-grid">${[...kj.values()].map(kanjiTile).join("")}</div></article>` : ""}
     ${unknownKanji.length ? `<article class="content-card"><h2>Chữ chưa có trong kho</h2><p class="muted">Bấm để tra ở từ điển trực tuyến:</p><div class="toolbar">${unknownKanji.map((c) => `<a class="chip jp" target="_blank" rel="noopener" href="https://mazii.net/vi-VN/search/kanji/javi/${encodeURIComponent(c)}">${esc(c)} ↗</a>`).join("")}</div></article>` : ""}
     <p class="tiny muted">Lưu ý: bộ phân tích dựa trên kho từ của trang (khoảng ${DICT.length} từ) và nhận diện động từ/tính từ đã chia ở mức cơ bản, nên có thể bỏ sót hoặc tách từ chưa chính xác.</p>`;
@@ -414,38 +424,38 @@ views.vocab = (lv) => {
   ${levelChips("data-vocab", lv)}
   <article class="content-card"><div class="row-between"><div><b>${LEVEL_INFO[lv].name}</b> · ${list.length} từ · đã thuộc ${known}</div>
   <div class="inline-actions left"><button class="secondary-btn" data-add-srs="${esc(list.map((w) => w[0] + "|" + w[1]).join("§"))}">＋ Thêm tất cả vào thẻ ôn</button><a class="primary-btn" href="#/quiz/${lv}/mean">Luyện tập</a></div></div>
-  <div class="table-wrap"><table class="vocab-table"><thead><tr><th>Từ</th><th>Cách đọc</th><th>Nghĩa</th><th></th></tr></thead><tbody>${list.map((w) => vocabRow(w)).join("")}</tbody></table></div></article>`);
+  <input class="filter-input" id="vFilter" type="search" placeholder="Lọc trong ${list.length} từ… (kanji, kana, nghĩa)">
+  <div class="table-wrap"><table class="vocab-table" id="vTable"><thead><tr><th>Từ</th><th>Cách đọc</th><th>Nghĩa</th><th></th></tr></thead><tbody>${list.map((w) => vocabRow(w)).join("")}</tbody></table></div></article>`);
+  $("#vFilter").addEventListener("input", (e) => { const q = fold(e.target.value.trim()); $$("#vTable tbody tr").forEach((el) => { el.hidden = q && !fold(el.textContent).includes(q); }); });
 };
 
 /* Kanji */
-function kanjiTile(k) { return `<button class="kanji-tile" data-kanji="${esc(k.k)}"><b>${esc(k.k)}</b><span>${esc(k.hv)}</span><small>${esc(k.m)}</small></button>`; }
+function kanjiTile(k) { return `<button class="kanji-tile" data-kanji="${esc(k.k)}" data-hv="${esc(fold(k.hv))}"><b>${esc(k.k)}</b><span>${esc(k.hv)}</span><small>${k.vi ? "" : '<i class="en-tag">EN</i> '}${esc(k.m)}</small></button>`; }
 views.kanji = (lv) => {
   lv = JLPT.includes(lv) ? lv : (JLPT.includes(ui.level) ? ui.level : "N5");
-  let body;
-  if (K[lv]) {
-    body = `<div class="kanji-grid">${K[lv].map((x) => kanjiTile(KANJI_MAP[x[0]])).join("")}</div>`;
-  } else {
-    const map = new Map();
-    (C.vocab[lv] || []).forEach(([w, r, m]) => w.split("").filter(isKanji).forEach((ch) => { if (!map.has(ch)) map.set(ch, []); map.get(ch).push(`${w}（${r}）`); }));
-    body = `<p class="muted">Với ${lv}, trang tổng hợp kanji xuất hiện trong từ vựng cấp độ này (${map.size} chữ). Chữ đã có trong danh sách N5/N4 sẽ hiện âm Hán Việt.</p>
-    <div class="table-wrap"><table class="vocab-table"><thead><tr><th>Kanji</th><th>Hán Việt</th><th>Xuất hiện trong từ</th><th></th></tr></thead><tbody>
-    ${[...map.entries()].map(([ch, ws]) => `<tr><td class="jp-cell big">${ch}</td><td>${KANJI_MAP[ch] ? esc(KANJI_MAP[ch].hv) : "—"}</td><td class="jp-inline">${ws.map(esc).join("、")}</td><td><a class="icon-btn sm" target="_blank" rel="noopener" href="https://mazii.net/vi-VN/search/kanji/javi/${encodeURIComponent(ch)}" title="Tra Mazii">↗</a></td></tr>`).join("")}</tbody></table></div>`;
-  }
+  const list = K[lv] || [];
+  const body = `<input class="filter-input" id="kFilter" type="search" placeholder="Lọc theo chữ, Hán Việt hoặc nghĩa… (vd: HỌC, 学, study)">
+  <div class="kanji-grid" id="kGrid">${list.map((x) => kanjiTile(KANJI_MAP[x[0]])).join("")}</div>`;
   main(`${pageHead("KANJI", "Kho Kanji", "Bấm vào chữ để xem âm Hán Việt, âm On (音読み), âm Kun (訓読み), nghĩa và từ ví dụ.")}${levelChips("data-kanjilv", lv, JLPT)}
-  <article class="content-card">${body}</article>${K[lv] ? `<div class="inline-actions"><a class="primary-btn" href="#/quiz/${lv}/kanji">Luyện Hán Việt ${lv}</a></div>` : ""}`);
+  <article class="content-card"><p class="muted">${lv}: <b>${list.length}</b> chữ (xếp theo mức độ thông dụng). Âm Hán Việt, On, Kun từ KANJIDIC2.</p>${body}</article><div class="inline-actions"><a class="primary-btn" href="#/quiz/${lv}/kanji">Luyện Hán Việt ${lv}</a></div>`);
+  $("#kFilter").addEventListener("input", (e) => {
+    const q = fold(e.target.value.trim()), tiles = $$("#kGrid .kanji-tile");
+    const exact = q && tiles.some((el) => el.dataset.hv.split("/").includes(q));
+    tiles.forEach((el) => { el.hidden = q && (exact ? !el.dataset.hv.split("/").includes(q) && el.dataset.kanji !== q : !fold(el.textContent).includes(q)); });
+  });
 };
 function showKanji(ch) {
   const k = KANJI_MAP[ch]; if (!k) return;
   const words = DICT.filter((d) => d.w.includes(ch)).slice(0, 12);
-  openModal(`<div class="kanji-detail"><div class="kanji-big">${esc(k.k)}</div><div><h2>${esc(k.hv)}</h2><p>${esc(k.m)}</p><span class="badge">${k.lv}</span></div></div>
-  <p><span class="tag">On</span> ${esc(k.on || "—")}　<span class="tag">Kun</span> ${esc(k.kun || "—")}</p><p><span class="tag">Ví dụ</span> <span class="jp-inline">${esc(k.ex)}</span> ${speakBtn(k.ex.replace(/（.*）/, ""))}</p>
-  ${words.length ? `<h3>Từ có chứa ${esc(ch)}</h3><ul class="plain-list">${words.map((d) => `<li><b class="jp-inline">${esc(d.w)}</b> ${esc(d.r)} — ${esc(d.m)}</li>`).join("")}</ul>` : ""}
+  openModal(`<div class="kanji-detail"><div class="kanji-big">${esc(k.k)}</div><div><h2>${esc(k.hv)}</h2><p>${k.vi ? "" : '<span class="en-tag">EN</span> '}${esc(k.m)}</p><span class="badge">${k.lv}</span></div></div>
+  <p><span class="tag">On</span> ${esc(k.on || "—")}　<span class="tag">Kun</span> ${esc(k.kun || "—")}</p>${k.ex ? `<p><span class="tag">Ví dụ</span> <span class="jp-inline">${esc(k.ex)}</span> ${speakBtn(k.ex.replace(/（.*）/, ""))}</p>` : ""}
+  ${words.length ? `<h3>Từ có chứa ${esc(ch)}</h3><ul class="plain-list">${words.map((d) => `<li><b class="jp-inline">${esc(d.w)}</b> ${esc(d.r)} — ${meanHTML(d.m)}</li>`).join("")}</ul>` : ""}
   <a class="text-btn" target="_blank" rel="noopener" href="https://mazii.net/vi-VN/search/kanji/javi/${encodeURIComponent(ch)}">Xem thứ tự nét & chi tiết trên Mazii ↗</a>`);
 }
 function showWord(id) {
   const d = wordById[id]; if (!d) return;
   const kj = d.w.split("").filter((c) => KANJI_MAP[c]).map((c) => KANJI_MAP[c]);
-  openModal(`<span class="badge">${d.lv === "START" ? "入門" : d.lv}</span><h2 class="jp">${esc(d.w)}</h2><p>${esc(d.r)} ${speakBtn(d.w)}</p><p><b>${esc(d.m)}</b></p>
+  openModal(`<span class="badge">${d.lv === "START" ? "入門" : d.lv}</span><h2 class="jp">${esc(d.w)}</h2><p>${esc(d.r)} ${speakBtn(d.w)}</p><p><b>${meanHTML(d.m)}</b></p>
   ${kj.length ? `<p>${kj.map((k) => `<span class="tag">${esc(k.k)}</span> ${esc(k.hv)}`).join("　")}</p>` : ""}
   <div class="inline-actions left"><button class="secondary-btn" data-known="${esc(d.id)}">${P.known.includes(d.id) ? "✓ Đã thuộc" : "☆ Đánh dấu đã thuộc"}</button><button class="secondary-btn" data-add-srs="${esc(d.id)}">＋ Thẻ ôn</button></div>${externalLinks(d.w)}`);
 }
@@ -531,7 +541,7 @@ function srsSession(queue) {
     if (i >= queue.length) { box.innerHTML = `<article class="content-card"><h2>Xong lượt ôn! 🎉</h2><p>Bạn đã ôn ${queue.length} thẻ.</p><a class="primary-btn" href="#/review">Làm mới</a></article>`; return; }
     const d = wordById[queue[i]];
     box.innerHTML = `<article class="study-card flash"><small class="muted">${i + 1}/${queue.length}</small><div class="flash-front jp">${esc(d.w)}</div>
-    ${flipped ? `<div class="flash-back"><p class="jp-inline">${esc(d.r)} ${speakBtn(d.w)}</p><p><b>${esc(d.m)}</b></p></div>
+    ${flipped ? `<div class="flash-back"><p class="jp-inline">${esc(d.r)} ${speakBtn(d.w)}</p><p><b>${meanHTML(d.m)}</b></p></div>
     <div class="srs-actions"><button class="srs-btn again" data-srs="0">Quên</button><button class="srs-btn hard" data-srs="1">Khó</button><button class="srs-btn good" data-srs="2">Nhớ</button><button class="srs-btn easy" data-srs="3">Dễ</button></div>`
       : `<button class="primary-btn full" data-flip>Hiện đáp án</button>`}</article>`;
   };
@@ -572,11 +582,12 @@ function grammarQ(g, pool) {
 }
 views.quiz = (lv, type) => {
   if (lv && type) {
-    const pool = C.vocab[lv] || [];
+    const allPool = C.vocab[lv] || [], viPool = allPool.filter((w) => isVi(w[2]));
+    const pool = type === "read" || viPool.length < 40 ? allPool : viPool;
     let qs = [];
     if (type === "mean" || type === "read" || type === "jp") qs = sample(pool, 10).map((w) => vocabQ(w, pool, type));
     else if (type === "grammar") qs = sample(C.grammar[lv], 10).map((g) => grammarQ(g, C.grammar[lv]));
-    else if (type === "kanji" && K[lv]) { const kp = K[lv]; qs = sample(kp, 10).map((k) => ({ q: `Âm Hán Việt của <span class="jp-big">${k[0]}</span>?`, c: [k[1], ...sample([...new Set(kp.filter((x) => x[1] !== k[1]).map((x) => x[1]))], 3)], a: 0, ex: `${k[0]}: ${k[1]} — ${k[4]}. On: ${k[2]}; Kun: ${k[3] || "—"}`, html: true })); }
+    else if (type === "kanji" && K[lv] && K[lv].length) { const kp = K[lv]; qs = sample(kp, 10).map((k) => ({ q: `Âm Hán Việt của <span class="jp-big">${k[0]}</span>?`, c: [k[1], ...sample([...new Set(kp.filter((x) => x[1] !== k[1]).map((x) => x[1]))], 3)], a: 0, ex: `${k[0]}: ${k[1]} — ${k[4]}. On: ${k[2]}; Kun: ${k[3] || "—"}`, html: true })); }
     if (qs.length) return runQuiz({ title: `Luyện tập ${lv === "START" ? "Nhập môn" : lv}`, back: "#/quiz", qs, xp: 2, tag: `${lv}-${type}` });
   }
   lv = LEVELS.includes(lv) ? lv : ui.level;
@@ -772,7 +783,7 @@ views.progress = () => {
   main(`${pageHead("PROGRESS", "Tiến độ cá nhân", "")}
   <section class="stats-grid"><article class="stat-card"><span>⭐</span><b>${P.xp}</b><small>XP</small></article><article class="stat-card"><span>🔥</span><b>${P.streak}</b><small>Chuỗi ngày học</small></article>
   <article class="stat-card"><span>🧠</span><b>${P.known.length}</b><small>Từ đã thuộc / ${DICT.length}</small></article><article class="stat-card"><span>📝</span><b>${P.examHistory.length}</b><small>Lần thi thử</small></article></section>
-  <article class="content-card"><h2>Lộ trình</h2>${LEVELS.map((l) => { const d = P.completed.filter((x) => x.startsWith(l + ":")).length; const kn = (C.vocab[l] || []).filter((w) => P.known.includes(w[0] + "|" + w[1])).length; return `<div class="per-row"><span>${LEVEL_INFO[l].name}</span><div class="progress-track"><div class="progress-fill" style="width:${d * 10}%"></div></div><b>${d}/10 bài · ${kn}/${C.vocab[l].length} từ</b></div>`; }).join("")}</article>
+  <article class="content-card"><h2>Lộ trình</h2>${LEVELS.map((l) => { const d = unitsDone(l), n = unitCount(l); const kn = (C.vocab[l] || []).filter((w) => P.known.includes(w[0] + "|" + w[1])).length; return `<div class="per-row"><span>${LEVEL_INFO[l].name}</span><div class="progress-track"><div class="progress-fill" style="width:${d / n * 100}%"></div></div><b>${d}/${n} bài · ${kn}/${C.vocab[l].length} từ</b></div>`; }).join("")}</article>
   <article class="content-card"><h2>Thi thử gần đây</h2>${hist.length ? `<div class="bars">${hist.map((h) => { const p = Math.round(h.score / Math.max(1, h.total) * 100); return `<div class="bar-col" title="${esc(h.title)} — ${p}%"><div class="bar" style="height:${Math.max(4, p)}%"></div><small>${p}%</small></div>`; }).join("")}</div>
   ${hist.slice().reverse().map((h) => `<div class="hist-row"><span>${esc(h.title || h.level)}</span><b>${h.score}/${h.total}</b><small>${esc(h.date)}</small></div>`).join("")}` : `<p class="muted">Chưa có. <a href="#/exam">Làm đề thi thử đầu tiên →</a></p>`}</article>
   <article class="content-card sync-cta"><div><h2>📱 ⇄ 💻 Đồng bộ giữa các thiết bị</h2><p class="muted">Chuyển tiến độ giữa điện thoại và máy tính bằng một đường link.</p></div><a class="primary-btn" href="#/sync">Đồng bộ →</a></article>
@@ -984,6 +995,7 @@ function openModal(html) { const d = $("#modal"); $("#modalBody").innerHTML = ht
 function go(h) { if (location.hash === h) router(); else location.hash = h; }
 function router() {
   tts.stop();
+  const md = $("#modal"); if (md && md.open) md.close();
   const parts = (location.hash.replace(/^#\/?/, "") || "home").split("/");
   let [v, ...args] = parts;
   if (v === "exam" && args[0] === "run") { if (RUN && !RUN.finished) return examScreen(); v = "exam"; args = []; }
