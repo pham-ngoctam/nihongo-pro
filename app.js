@@ -39,17 +39,47 @@ const store = {
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2600); }
 
 /* ---------- tiến độ ---------- */
-function freshProgress() { return { xp: 0, streak: 0, lastStudy: "", completed: [], known: [], srs: {}, examHistory: [], quizHistory: [], updatedAt: 0 }; }
-let P = Object.assign(freshProgress(), store.get(STORE_KEY, {}));
+function freshProgress() { return { xp: 0, xpBy: {}, streak: 0, lastStudy: "", completed: [], known: [], srs: {}, examHistory: [], quizHistory: [], updatedAt: 0 }; }
+/* Hồ sơ người học: mỗi hồ sơ có tiến độ riêng trong trình duyệt này */
+const PROFILES_KEY = "nihongoPro.profiles", ACTIVE_KEY = "nihongoPro.activeProfile";
+const AVATARS = ["🌸", "🐱", "🦊", "🐼", "🐰", "🐧", "🌻", "⭐", "🍙", "🎌", "📚", "🐶"];
+const DEVICE_ID = (() => { let d = store.get("nihongoPro.device", null); if (!d) { d = Math.random().toString(36).slice(2, 10); store.set("nihongoPro.device", d); } return d; })();
+function progKey(id) { return STORE_KEY + ":" + id; }
+function runKey() { return EXAM_RUN_KEY + ":" + ACTIVE; }
+function newProfileId() { return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+function pinHash(pin) { let h = 5381; for (const ch of "np:" + pin) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0; return h.toString(36); }
+let PROFILES = store.get(PROFILES_KEY, []);
+if (!PROFILES.length) {
+  PROFILES = [{ id: newProfileId(), name: "Người học", avatar: "🌸", pin: "" }];
+  const legacyRun = store.get(EXAM_RUN_KEY, null); if (legacyRun) { store.set(EXAM_RUN_KEY + ":" + PROFILES[0].id, legacyRun); store.del(runKey()); }
+  store.set(PROFILES_KEY, PROFILES);
+}
+(function migrateLegacy() { // tiến độ của phiên bản trước (chưa có hồ sơ)
+  const legacy = store.get(STORE_KEY, null); if (!legacy) return;
+  const k = progKey(PROFILES[0].id), cur = store.get(k, null);
+  store.set(k, cur ? mergeProgress(cur, legacy) : legacy); store.del(STORE_KEY);
+})();
+let ACTIVE = store.get(ACTIVE_KEY, PROFILES[0].id);
+if (!PROFILES.some((p) => p.id === ACTIVE)) ACTIVE = PROFILES[0].id;
+const activeProfile = () => PROFILES.find((p) => p.id === ACTIVE);
+const saveProfiles = () => store.set(PROFILES_KEY, PROFILES);
+function normalizeXP(p) {
+  if (!p.xpBy || typeof p.xpBy !== "object") p.xpBy = {};
+  if (!Object.keys(p.xpBy).length && p.xp) p.xpBy[DEVICE_ID] = p.xp;
+  p.xp = Object.values(p.xpBy).reduce((a, b) => a + (+b || 0), 0);
+  return p;
+}
+function loadProgress(id) { return normalizeXP(Object.assign(freshProgress(), store.get(progKey(id), {}))); }
+let P = loadProgress(ACTIVE);
 // chuyển dữ liệu từ phiên bản cũ (nếu có)
 (function migrate() {
   const old = store.get("nihongoProProgress", null);
-  if (old && !P.updatedAt) { P.xp = old.xp || 0; P.known = old.known || []; P.streak = old.streak || 0; P.lastStudy = old.lastStudy || ""; P.examHistory = old.examHistory || []; }
+  if (old && !P.updatedAt && PROFILES.length === 1) { store.del("nihongoProProgress"); P.xpBy = { [DEVICE_ID]: old.xp || 0 }; normalizeXP(P); P.known = old.known || []; P.streak = old.streak || 0; P.lastStudy = old.lastStudy || ""; P.examHistory = old.examHistory || []; }
 })();
 let syncTimer = null;
 function save() {
   P.updatedAt = Date.now();
-  store.set(STORE_KEY, P);
+  store.set(progKey(ACTIVE), P);
   renderTopStats();
   if (cloud.user) { clearTimeout(syncTimer); syncTimer = setTimeout(cloud.push, 1500); }
 }
@@ -61,7 +91,7 @@ function touchStreak() {
   P.streak = P.lastStudy === yStr ? (P.streak || 0) + 1 : 1;
   P.lastStudy = t;
 }
-function addXP(n) { P.xp = (P.xp || 0) + n; touchStreak(); save(); }
+function addXP(n) { P.xpBy[DEVICE_ID] = (P.xpBy[DEVICE_ID] || 0) + n; normalizeXP(P); touchStreak(); save(); }
 function currentLevel() {
   for (let i = LEVELS.length - 1; i >= 0; i--) { const l = LEVELS[i]; if (P.completed.filter((x) => x.startsWith(l + ":")).length >= 5) return LEVELS[Math.min(i + 1, LEVELS.length - 1)]; }
   return "START";
@@ -200,7 +230,7 @@ views.home = () => {
   const lv = currentLevel();
   const due = Object.values(P.srs).filter((c) => c.due <= Date.now()).length;
   main(`
-  <section class="hero"><div><span class="eyebrow">JAPANESE LEARNING JOURNEY</span><h1>Từ bảng chữ cái<br>đến JLPT N1</h1>
+  <section class="hero"><div><span class="eyebrow">こんにちは、${esc(activeProfile().name)} ${esc(activeProfile().avatar)}</span><h1>Từ bảng chữ cái<br>đến JLPT N1</h1>
   <p>Lộ trình rõ ràng, giải thích bằng tiếng Việt, tra từ – phân tích văn bản, luyện nghe đọc và thi thử JLPT có hẹn giờ, chấm điểm.</p>
   <div class="inline-actions left"><a class="primary-btn" href="#/path">Học tiếp ${lv === "START" ? "Nhập môn" : lv} →</a><a class="ghost-btn" href="#/exam">Thi thử JLPT</a></div></div>
   <div class="hero-art" aria-hidden="true">あ<br><span>日</span></div></section>
@@ -602,9 +632,9 @@ function buildRun(src) {
   });
   return { id: src.id, level: src.level, title: src.title, sections, sec: 0, cur: 0, answers: sections.map((s) => s.qs.map(() => null)), flags: sections.map((s) => s.qs.map(() => false)), endAt: null, started: Date.now(), finished: false };
 }
-let RUN = store.get(EXAM_RUN_KEY, null);
+let RUN = store.get(runKey(), null);
 let examTimer = null;
-const saveRun = () => store.set(EXAM_RUN_KEY, RUN);
+const saveRun = () => store.set(runKey(), RUN);
 
 views.exam = () => {
   const lv = JLPT.includes(ui.level) ? ui.level : "N5";
@@ -714,7 +744,7 @@ function finishExam() {
   const score = per.reduce((a, b) => a + b.score, 0), total = per.reduce((a, b) => a + b.total, 0);
   P.examHistory.push({ title: RUN.title, level: RUN.level, score, total, per, date: new Date().toLocaleString("vi-VN") }); P.examHistory = P.examHistory.slice(-50);
   addXP(score * 3);
-  const done = RUN; RUN = null; store.del(EXAM_RUN_KEY);
+  const done = RUN; RUN = null; store.del(runKey());
   examResult(done, per, score, total);
 }
 function examResult(run, per, score, total) {
@@ -745,20 +775,145 @@ views.progress = () => {
   <article class="content-card"><h2>Lộ trình</h2>${LEVELS.map((l) => { const d = P.completed.filter((x) => x.startsWith(l + ":")).length; const kn = (C.vocab[l] || []).filter((w) => P.known.includes(w[0] + "|" + w[1])).length; return `<div class="per-row"><span>${LEVEL_INFO[l].name}</span><div class="progress-track"><div class="progress-fill" style="width:${d * 10}%"></div></div><b>${d}/10 bài · ${kn}/${C.vocab[l].length} từ</b></div>`; }).join("")}</article>
   <article class="content-card"><h2>Thi thử gần đây</h2>${hist.length ? `<div class="bars">${hist.map((h) => { const p = Math.round(h.score / Math.max(1, h.total) * 100); return `<div class="bar-col" title="${esc(h.title)} — ${p}%"><div class="bar" style="height:${Math.max(4, p)}%"></div><small>${p}%</small></div>`; }).join("")}</div>
   ${hist.slice().reverse().map((h) => `<div class="hist-row"><span>${esc(h.title || h.level)}</span><b>${h.score}/${h.total}</b><small>${esc(h.date)}</small></div>`).join("")}` : `<p class="muted">Chưa có. <a href="#/exam">Làm đề thi thử đầu tiên →</a></p>`}</article>
-  <article class="content-card"><h2>Sao lưu dữ liệu</h2><p class="muted">Xuất tiến độ ra file để chuyển sang thiết bị khác (khi chưa dùng đồng bộ đám mây).</p>
+  <article class="content-card sync-cta"><div><h2>📱 ⇄ 💻 Đồng bộ giữa các thiết bị</h2><p class="muted">Chuyển tiến độ giữa điện thoại và máy tính bằng một đường link.</p></div><a class="primary-btn" href="#/sync">Đồng bộ →</a></article>
+  <article class="content-card"><h2>Sao lưu dữ liệu</h2><p class="muted">Xuất tiến độ của hồ sơ “${esc(activeProfile().name)}” ra file để cất giữ hoặc chuyển máy.</p>
   <div class="inline-actions left"><button class="secondary-btn" id="exportBtn">⬇ Xuất file</button><label class="secondary-btn file-btn">⬆ Nhập file<input type="file" id="importProg" accept=".json" hidden></label><button class="secondary-btn danger" id="resetBtn">Xóa toàn bộ tiến độ</button></div></article>`);
   $("#exportBtn").onclick = () => { const b = new Blob([JSON.stringify(P, null, 1)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `nihongo-pro-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
   $("#importProg").onchange = (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { P = mergeProgress(P, JSON.parse(r.result)); save(); toast("Đã nhập tiến độ."); views.progress(); } catch { toast("File không hợp lệ."); } }; r.readAsText(f); };
-  $("#resetBtn").onclick = (e) => { if (e.target.dataset.sure) { P = freshProgress(); save(); toast("Đã xóa tiến độ."); views.progress(); } else { e.target.dataset.sure = 1; e.target.textContent = "Bấm lần nữa để xác nhận xóa"; } };
+  $("#resetBtn").onclick = (e) => { if (e.target.dataset.sure) { P = normalizeXP(freshProgress()); save(); toast("Đã xóa tiến độ."); views.progress(); } else { e.target.dataset.sure = 1; e.target.textContent = "Bấm lần nữa để xác nhận xóa"; } };
 };
 function mergeProgress(a, b) {
-  b = Object.assign(freshProgress(), b || {});
-  const srs = { ...b.srs }; Object.entries(a.srs || {}).forEach(([k, v]) => { if (!srs[k] || v.box > srs[k].box) srs[k] = v; });
-  const hist = (x) => x.map((h) => JSON.stringify(h));
-  const eh = [...new Set([...hist(a.examHistory || []), ...hist(b.examHistory || [])])].map((s) => JSON.parse(s)).slice(-50);
-  return { xp: Math.max(a.xp || 0, b.xp || 0), streak: Math.max(a.streak || 0, b.streak || 0), lastStudy: [a.lastStudy || "", b.lastStudy || ""].sort().pop(),
-    completed: [...new Set([...(a.completed || []), ...(b.completed || [])])], known: [...new Set([...(a.known || []), ...(b.known || [])])], srs, examHistory: eh,
-    quizHistory: [...(a.quizHistory || []), ...(b.quizHistory || [])].slice(-50), updatedAt: Date.now() };
+  a = normalizeXP(Object.assign(freshProgress(), a || {})); b = normalizeXP(Object.assign(freshProgress(), b || {}));
+  const srs = { ...b.srs }; Object.entries(a.srs || {}).forEach(([k, v]) => { const o = srs[k]; if (!o || v.box > o.box || (v.box === o.box && v.due > o.due)) srs[k] = v; });
+  const uniq = (x, y, n) => [...new Set([...x, ...y].map((h) => JSON.stringify(h)))].map((t) => JSON.parse(t)).slice(-n);
+  const xpBy = { ...b.xpBy }; Object.entries(a.xpBy).forEach(([k, v]) => { xpBy[k] = Math.max(v, xpBy[k] || 0); });
+  const later = (a.lastStudy || "") >= (b.lastStudy || "") ? a : b, other = later === a ? b : a;
+  const streak = later.lastStudy === other.lastStudy ? Math.max(a.streak || 0, b.streak || 0) : later.streak || 0;
+  return normalizeXP({ xp: 0, xpBy, streak, lastStudy: later.lastStudy || "",
+    completed: [...new Set([...a.completed, ...b.completed])], known: [...new Set([...a.known, ...b.known])], srs,
+    examHistory: uniq(a.examHistory, b.examHistory, 50), quizHistory: uniq(a.quizHistory, b.quizHistory, 50), updatedAt: Date.now() });
+}
+
+/* ---------- Hồ sơ người học ---------- */
+function switchProfile(id) {
+  if (!PROFILES.some((p) => p.id === id)) return;
+  save(); ACTIVE = id; store.set(ACTIVE_KEY, id);
+  P = loadProgress(id); clearInterval(examTimer); RUN = store.get(runKey(), null);
+  updateIdentity(); renderTopStats(); toast(`Đã chuyển sang hồ sơ “${activeProfile().name}”.`); go("#/home");
+}
+const avatarPicker = (cur) => `<div class="avatar-pick">${AVATARS.map((a) => `<button type="button" class="av ${a === cur ? "active" : ""}" data-av="${a}">${a}</button>`).join("")}</div>`;
+function wireAvatarPicker(root) { root.addEventListener("click", (e) => { const b = e.target.closest("[data-av]"); if (!b) return; $$("[data-av]", root).forEach((x) => x.classList.toggle("active", x === b)); }); }
+const pickedAvatar = (root) => ($("[data-av].active", root) || {}).dataset?.av || "🌸";
+views.profiles = () => {
+  const me = activeProfile();
+  main(`${pageHead("PROFILES", "Hồ sơ & đồng bộ", "Mỗi hồ sơ lưu tiến độ riêng (XP, bài học, từ đã thuộc, thẻ ôn, lịch sử thi) ngay trong trình duyệt này — không cần đăng ký, không gửi dữ liệu lên máy chủ nào.")}
+  <article class="content-card sync-cta"><div><h2>📱 ⇄ 💻 Học trên nhiều thiết bị?</h2><p class="muted">Dùng <b>mã đồng bộ</b> để chuyển tiến độ giữa điện thoại và máy tính: gửi link cho chính mình qua Zalo, Messenger hoặc email rồi mở trên máy kia.</p></div><a class="primary-btn" href="#/sync">Đồng bộ ngay →</a></article>
+  <article class="content-card"><h2>Hồ sơ trên thiết bị này</h2><div class="profile-list">${PROFILES.map((p) => { const pr = p.id === ACTIVE ? P : loadProgress(p.id); return `<div class="profile-row ${p.id === ACTIVE ? "current" : ""}"><span class="profile-av">${esc(p.avatar)}</span><div><b>${esc(p.name)}</b> ${p.pin ? "🔒" : ""}<small>⭐ ${pr.xp} XP · 📚 ${pr.completed.length} bài · 🧠 ${pr.known.length} từ</small></div>
+   ${p.id === ACTIVE ? `<span class="badge">Đang dùng</span>` : `<button class="secondary-btn" data-profile-use="${p.id}">Chuyển</button>`}</div>`; }).join("")}</div><div id="pinAsk"></div></article>
+  <article class="content-card" id="editBox"><h2>Sửa hồ sơ đang dùng</h2>
+   <div class="field"><label for="pName">Tên hiển thị</label><input id="pName" type="text" maxlength="30" value="${esc(me.name)}"></div>
+   <div class="field"><label>Ảnh đại diện</label>${avatarPicker(me.avatar)}</div>
+   <div class="field"><label for="pPin">Mã PIN 4 số (tùy chọn)</label><input id="pPin" type="password" inputmode="numeric" maxlength="4" placeholder="${me.pin ? "Đã đặt — nhập mã mới để đổi, để trống để giữ nguyên" : "Để trống nếu không cần"}"></div>
+   ${me.pin ? `<label class="switch"><input type="checkbox" id="pPinOff"> Bỏ mã PIN</label>` : ""}
+   <div class="inline-actions left"><button class="primary-btn" id="pSave">Lưu</button>${PROFILES.length > 1 ? `<button class="secondary-btn danger" id="pDel">Xóa hồ sơ này</button>` : ""}</div>
+   <p class="tiny muted">Mã PIN chỉ để tránh người khác bấm nhầm vào hồ sơ của bạn trên cùng một máy, không phải lớp bảo mật mạnh.</p></article>
+  <article class="content-card" id="addBox"><h2>＋ Thêm hồ sơ mới</h2><p class="muted">Dùng khi nhiều người học chung một máy.</p>
+   <div class="field"><label for="nName">Tên</label><input id="nName" type="text" maxlength="30" placeholder="Ví dụ: Minh Anh"></div>
+   <div class="field"><label>Ảnh đại diện</label>${avatarPicker("🐱")}</div>
+   <button class="primary-btn" id="nAdd">Tạo hồ sơ</button></article>
+  ${cloud.ready ? `<article class="content-card"><p>Trang này cũng đã bật tài khoản đám mây. <a href="#/account">Đăng nhập tài khoản →</a></p></article>` : ""}`);
+  wireAvatarPicker($("#editBox")); wireAvatarPicker($("#addBox"));
+  $("#pSave").onclick = () => {
+    const name = $("#pName").value.trim(); if (!name) return toast("Hãy nhập tên.");
+    const pin = $("#pPin").value.trim(); if (pin && !/^\d{4}$/.test(pin)) return toast("Mã PIN phải gồm đúng 4 chữ số.");
+    me.name = name; me.avatar = pickedAvatar($("#editBox"));
+    if (pin) me.pin = pinHash(pin); if ($("#pPinOff")?.checked) me.pin = "";
+    saveProfiles(); updateIdentity(); toast("Đã lưu hồ sơ."); views.profiles();
+  };
+  if ($("#pDel")) $("#pDel").onclick = (e) => {
+    if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = "Bấm lần nữa để xóa vĩnh viễn"; return; }
+    const id = ACTIVE; PROFILES = PROFILES.filter((p) => p.id !== id); saveProfiles(); store.del(progKey(id)); store.del(EXAM_RUN_KEY + ":" + id);
+    ACTIVE = PROFILES[0].id; store.set(ACTIVE_KEY, ACTIVE); P = loadProgress(ACTIVE); RUN = store.get(runKey(), null); updateIdentity(); renderTopStats(); toast("Đã xóa hồ sơ."); views.profiles();
+  };
+  $("#nAdd").onclick = () => {
+    const name = $("#nName").value.trim(); if (!name) return toast("Hãy nhập tên cho hồ sơ mới.");
+    const p = { id: newProfileId(), name, avatar: pickedAvatar($("#addBox")), pin: "" }; PROFILES.push(p); saveProfiles(); switchProfile(p.id);
+  };
+};
+function askPinThen(p) {
+  $("#pinAsk").innerHTML = `<div class="pin-box"><label for="pinIn">Nhập mã PIN của “${esc(p.name)}”</label><div class="search-box"><input id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><button class="primary-btn" id="pinOk">Mở</button></div></div>`;
+  const ok = () => { if (pinHash($("#pinIn").value.trim()) === p.pin) switchProfile(p.id); else toast("Mã PIN không đúng."); };
+  $("#pinOk").onclick = ok; $("#pinIn").onkeydown = (e) => { if (e.key === "Enter") ok(); }; $("#pinIn").focus();
+}
+
+/* ---------- Mã đồng bộ (không cần máy chủ) ---------- */
+const b64u = {
+  enc(bytes) { let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); },
+  dec(str) { const bin = atob(str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4)); return Uint8Array.from(bin, (c) => c.charCodeAt(0)); }
+};
+async function encodeSync() {
+  const me = activeProfile(), payload = { v: 1, name: me.name, avatar: me.avatar, at: Date.now(), p: P };
+  let bytes = new TextEncoder().encode(JSON.stringify(payload)), tag = "J";
+  if (window.CompressionStream) { try { bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer()); tag = "D"; } catch { /* giữ dạng chưa nén */ } }
+  return "NP1" + tag + b64u.enc(bytes);
+}
+const BROKEN = "Mã bị lỗi hoặc không đầy đủ (có thể bị cắt mất khi gửi qua tin nhắn). Hãy tạo link mới và thử lại.";
+async function decodeSync(raw) {
+  let code = String(raw || "").trim(); const m = code.match(/NP1[JD][A-Za-z0-9_-]+/); if (!m) throw new Error("Không tìm thấy mã đồng bộ hợp lệ.");
+  code = m[0]; let bytes;
+  try { bytes = b64u.dec(code.slice(4)); } catch { throw new Error(BROKEN); }
+  if (code[3] === "D") { if (!window.DecompressionStream) throw new Error("Trình duyệt này quá cũ để đọc mã. Hãy cập nhật trình duyệt."); try { bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()); } catch { throw new Error(BROKEN); } }
+  let d; try { d = JSON.parse(new TextDecoder().decode(bytes)); } catch { d = null; } if (!d || d.v !== 1 || !d.p) throw new Error("Mã không đúng định dạng."); return d;
+}
+const syncLink = (code) => location.origin + location.pathname + "#/sync/" + code;
+views.sync = async (incoming) => {
+  const me = activeProfile();
+  main(`<a class="text-btn" href="#/profiles">← Hồ sơ</a>${pageHead("SYNC", "Đồng bộ điện thoại ⇄ máy tính", "Không cần tài khoản hay máy chủ: tiến độ được đóng gói thành một đường link. Mở link trên máy kia, tiến độ sẽ được <b>gộp</b> (không ghi đè, không mất dữ liệu của máy nào).")}
+  <div id="syncIn"></div>
+  <article class="content-card"><h2>① Gửi tiến độ từ máy này</h2><p class="muted">Hồ sơ: <b>${esc(me.avatar)} ${esc(me.name)}</b> · ⭐ ${P.xp} XP · 📚 ${P.completed.length} bài · 🧠 ${P.known.length} từ</p>
+   <button class="primary-btn" id="mkCode">Tạo link đồng bộ</button><div id="codeOut"></div></article>
+  <article class="content-card"><h2>② Nhận tiến độ trên máy kia</h2><p class="muted">Cách nhanh nhất: <b>bấm vào link</b> đã gửi. Hoặc dán link / mã vào ô dưới.</p>
+   <textarea id="codePaste" rows="3" placeholder="Dán link hoặc mã bắt đầu bằng NP1…"></textarea><div class="inline-actions left"><button class="primary-btn" id="readCode">Đọc mã</button></div></article>
+  <article class="content-card"><h3>Mẹo dùng hằng ngày</h3><ul class="notes">
+   <li>Cuối buổi học trên điện thoại: <b>Tạo link → Chia sẻ</b> → gửi vào Zalo “Cloud của tôi”, Messenger hoặc email của chính mình.</li>
+   <li>Tối mở link đó trên máy tính → bấm <b>Gộp tiến độ</b>. Học xong trên máy tính thì làm ngược lại.</li>
+   <li>Luôn dùng link <b>mới nhất</b>. Mở lại link cũ cũng không sao: dữ liệu chỉ được gộp thêm, không bị lùi lại.</li>
+   <li>Bài thi đang làm dở không được chuyển — hãy nộp bài trước khi đổi máy.</li></ul></article>`);
+  $("#mkCode").onclick = async () => {
+    const code = await encodeSync(), link = syncLink(code);
+    $("#codeOut").innerHTML = `<div class="code-box"><textarea readonly rows="3" id="codeText">${esc(link)}</textarea>
+     <div class="inline-actions left">${navigator.share ? `<button class="primary-btn" id="shareCode">📤 Chia sẻ</button>` : ""}<button class="secondary-btn" id="copyLink">📋 Sao chép link</button><button class="secondary-btn" id="copyCode">Sao chép mã</button></div>
+     <p class="tiny muted">Link dài ${link.length.toLocaleString("vi-VN")} ký tự. Nếu ứng dụng nhắn tin cắt ngắn link, hãy dùng “Sao chép mã” rồi dán vào ô ② trên máy kia.</p></div>`;
+    const copy = async (t, msg) => { try { await navigator.clipboard.writeText(t); toast(msg); } catch { const ta = $("#codeText"); ta.value = t; ta.select(); document.execCommand("copy"); toast(msg); } };
+    $("#copyLink").onclick = () => copy(link, "Đã sao chép link.");
+    $("#copyCode").onclick = () => copy(code, "Đã sao chép mã.");
+    if ($("#shareCode")) $("#shareCode").onclick = () => navigator.share({ title: "Nihongo Pro — tiến độ của " + me.name, text: "Mở link này trên máy kia để đồng bộ tiến độ học:", url: link }).catch(() => { });
+  };
+  $("#readCode").onclick = () => showIncoming($("#codePaste").value);
+  if (incoming) { history.replaceState(null, "", "#/sync"); showIncoming(incoming); }
+};
+async function showIncoming(raw) {
+  const box = $("#syncIn");
+  let d; try { d = await decodeSync(raw); } catch (e) { box.innerHTML = `<article class="content-card warn"><p>❌ ${esc(e.message)}</p></article>`; box.scrollIntoView({ behavior: "smooth" }); return; }
+  const inc = normalizeXP(Object.assign(freshProgress(), d.p)), me = activeProfile();
+  const fresh = !P.xp && !P.completed.length && !P.known.length && me.name === "Người học";
+  box.innerHTML = `<article class="content-card incoming"><h2>📥 Tiến độ nhận được</h2>
+   <p><b>${esc(d.avatar || "🌸")} ${esc(d.name || "Không tên")}</b> · tạo lúc ${esc(new Date(d.at).toLocaleString("vi-VN"))}</p>
+   <p>⭐ ${inc.xp} XP · 📚 ${inc.completed.length} bài · 🧠 ${inc.known.length} từ · 🗂️ ${Object.keys(inc.srs).length} thẻ ôn · 📝 ${inc.examHistory.length} bài thi</p>
+   <div class="field"><label for="syncTarget">Gộp vào hồ sơ</label><select id="syncTarget">${PROFILES.map((p) => `<option value="${p.id}" ${p.id === ACTIVE ? "selected" : ""}>${esc(p.avatar)} ${esc(p.name)}</option>`).join("")}<option value="__new">＋ Tạo hồ sơ mới “${esc(d.name || "Người học")}”</option></select></div>
+   ${fresh ? `<p class="tiny muted">Hồ sơ trên máy này còn trống — sau khi gộp sẽ tự đổi tên thành “${esc(d.name)}”.</p>` : ""}
+   <div class="inline-actions left"><button class="primary-btn" id="doMerge">Gộp tiến độ</button><button class="secondary-btn" id="noMerge">Bỏ qua</button></div></article>`;
+  box.scrollIntoView({ behavior: "smooth" });
+  $("#noMerge").onclick = () => { box.innerHTML = ""; };
+  $("#doMerge").onclick = () => {
+    let target = $("#syncTarget").value;
+    if (target === "__new") { const p = { id: newProfileId(), name: d.name || "Người học", avatar: d.avatar || "🌸", pin: "" }; PROFILES.push(p); saveProfiles(); target = p.id; }
+    if (target === ACTIVE) { P = mergeProgress(P, inc); if (fresh) { me.name = d.name || me.name; me.avatar = d.avatar || me.avatar; saveProfiles(); } save(); updateIdentity(); }
+    else { store.set(progKey(target), mergeProgress(loadProgress(target), inc)); }
+    toast("✅ Đã gộp tiến độ!");
+    if (target !== ACTIVE) { switchProfile(target); return; }
+    views.sync();
+  };
 }
 
 /* ---------- Tài khoản & đồng bộ (Supabase, tùy chọn) ---------- */
@@ -786,9 +941,11 @@ const cloud = {
   }
 };
 function updateIdentity() {
-  const name = cloud.user ? (cloud.user.user_metadata?.name || cloud.user.email) : "Khách";
-  $("#sideName").textContent = name; $("#sideStatus").textContent = cloud.user ? "Đã đồng bộ đám mây" : "Lưu trên thiết bị này";
-  $("#sideAvatar").textContent = cloud.user ? name.slice(0, 1).toUpperCase() : "学";
+  const me = activeProfile();
+  const name = cloud.user ? (cloud.user.user_metadata?.name || cloud.user.email) : me.name;
+  $("#sideName").textContent = name; $("#sideStatus").textContent = cloud.user ? "Đã đồng bộ đám mây" : PROFILES.length > 1 ? "Bấm để đổi hồ sơ" : "Hồ sơ trên thiết bị này";
+  $("#sideAvatar").textContent = cloud.user ? name.slice(0, 1).toUpperCase() : me.avatar;
+  $("#topAvatar").textContent = cloud.user ? name.slice(0, 1).toUpperCase() : me.avatar;
 }
 views.account = () => {
   if (!cloud.ready) {
@@ -860,11 +1017,12 @@ document.addEventListener("click", (e) => {
   if (ds.quizlv) { setLevel(ds.quizlv); return go("#/quiz/" + ds.quizlv); }
   if (ds.rate) { tts.rate = +ds.rate; store.set("nihongoPro.rate", tts.rate); $$("[data-rate]").forEach((b) => b.classList.toggle("active", +b.dataset.rate === tts.rate)); return; }
   if (ds.play) { const [lv, i] = ds.play.split(":"); tts.dialogue(R.listening[lv][+i].lines); return; }
+  if (ds.profileUse) { const p = PROFILES.find((x) => x.id === ds.profileUse); if (p) { if (p.pin) askPinThen(p); else switchProfile(p.id); } return; }
   if (ds.examlv) { setLevel(ds.examlv); views.exam(); return; }
   if (ds.examStart) { startExam(ds.examStart); return; }
   if (ds.examDel) { store.set(CUSTOM_EXAM_KEY, customExams().filter((x) => x.id !== ds.examDel)); toast("Đã xóa đề."); views.exam(); return; }
   if (ds.examResume !== undefined) { examScreen(); return; }
-  if (ds.examAbandon !== undefined) { RUN = null; store.del(EXAM_RUN_KEY); views.exam(); return; }
+  if (ds.examAbandon !== undefined) { RUN = null; store.del(runKey()); views.exam(); return; }
   if (RUN && !RUN.finished) {
     if (ds.examPick) { RUN.answers[RUN.sec][RUN.cur] = +ds.examPick; saveRun(); $$(".exam-choice").forEach((b) => b.classList.toggle("selected", b === t)); $$(".exam-nav .chip")[RUN.cur].classList.add("answered"); return; }
     if (ds.examGo) { RUN.cur = +ds.examGo; saveRun(); tts.stop(); examScreen(); return; }

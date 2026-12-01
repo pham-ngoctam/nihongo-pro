@@ -19,7 +19,9 @@ Trang web tĩnh (HTML/CSS/JS thuần, không cần build), giải thích bằng 
 | Thi thử JLPT | Đề mô phỏng N5–N1 theo cấu trúc các phần thi; đồng hồ từng phần, bảng chọn câu, đánh dấu xem lại, tự lưu khi tải lại trang, chấm điểm theo phần, xem lại có giải thích tiếng Việt, lịch sử thi |
 | Đề của bạn | Nhập đề bằng JSON (dán hoặc chọn file) để làm bài với cùng giao diện thi |
 | Tiến độ | XP, chuỗi ngày học, tiến độ từng cấp, biểu đồ điểm thi, xuất/nhập file sao lưu |
-| Tài khoản | Tùy chọn: đăng nhập và đồng bộ đám mây qua Supabase |
+| Hồ sơ người học | Mỗi người một hồ sơ (tên, ảnh đại diện, mã PIN tùy chọn), tiến độ lưu riêng trong trình duyệt — không cần đăng ký |
+| Đồng bộ thiết bị | Chuyển tiến độ giữa điện thoại ⇄ máy tính bằng một đường link (gửi qua Zalo/Messenger/email); dữ liệu được gộp, không ghi đè; không cần máy chủ |
+| Tài khoản đám mây | Tùy chọn: đăng nhập và đồng bộ tự động qua Supabase |
 
 ## Về đề thi chính thức JLPT
 Đề thi JLPT và đề các năm trước thuộc bản quyền của Japan Foundation và JEES, nên **không được đăng lại nguyên văn** lên trang công khai. Trang này:
@@ -64,7 +66,12 @@ Muốn thêm nội dung: chỉ cần sửa các file dữ liệu (`content.js`, 
 3. Settings → Pages → chọn nhánh và thư mục gốc (`/root`).
 4. Mở địa chỉ Pages. Nếu trình duyệt còn giữ bản cũ, tải lại trang (Ctrl+F5).
 
-## Đồng bộ tài khoản (tùy chọn)
+## Đồng bộ điện thoại ⇄ máy tính (không cần máy chủ)
+1. Trên máy vừa học: menu **📱 Đồng bộ thiết bị → Tạo link đồng bộ → Chia sẻ** (hoặc Sao chép link), gửi cho chính mình.
+2. Trên máy kia: bấm mở link → **Gộp tiến độ**.
+Tiến độ (XP, bài đã học, từ đã thuộc, thẻ ôn, lịch sử thi) được gộp lại; mở lại link cũ cũng không làm mất dữ liệu. Toàn bộ dữ liệu nằm trong đường link, không gửi lên máy chủ nào.
+
+## Đồng bộ tài khoản đám mây (tùy chọn)
 1. Tạo project tại supabase.com.
 2. SQL Editor → chạy `supabase-schema.sql`.
 3. Project Settings → API: chép **Project URL** và **anon public key** vào `config.js`. Không bao giờ dùng `service_role` key.
