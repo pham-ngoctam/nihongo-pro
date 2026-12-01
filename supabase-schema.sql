@@ -1,7 +1,7 @@
 -- Nihongo Pro: one private progress record per authenticated user.
 create table if not exists public.learning_progress (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  progress jsonb not null default '{"xp":0,"completed":[],"known":[],"streak":0,"lastStudy":"","level":"Bắt đầu"}'::jsonb,
+  progress jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now()
 );
 

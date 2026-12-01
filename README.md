@@ -1,88 +1,78 @@
-# Nihongo Pro Ultimate v3 — Navigation Fix
+# Nihongo Pro — Học tiếng Nhật từ bảng chữ cái đến JLPT N1
 
-A responsive static Japanese learning site with Vietnamese explanations and a learning path from START through JLPT N1.
+Trang web tĩnh (HTML/CSS/JS thuần, không cần build), giải thích bằng tiếng Việt. Chạy được trên GitHub Pages, Netlify hoặc mở trực tiếp `index.html` qua một web server bất kỳ.
 
-## Package modules
-- `index.html`, `styles.css`, `app.js`: UI and application logic.
-- `content.js`: original vocabulary and grammar data.
-- `course.js`: themed unit roadmap, level-indexed word-based Kanji entries and reading snippets.
-- `supabase-schema.sql`: existing schema for separate cloud progress.
-- `CONTENT_ROADMAP.md`: scope and honest coverage notes.
+## Chức năng
+| Mục | Nội dung |
+|---|---|
+| Bảng chữ cái | Hiragana, Katakana: âm cơ bản, âm đục/bán đục, âm ghép, âm mở rộng; bấm để nghe; kiểm tra nhanh |
+| Lộ trình học | 6 cấp (Nhập môn, N5–N1) × 10 bài; mỗi bài gồm từ vựng, ngữ pháp và bài kiểm tra 6 câu (đạt ≥ 5/6 để hoàn thành) |
+| Tra từ điển | Tra bằng kanji, kana, **romaji** (benkyou), **tiếng Việt** (có dấu/không dấu); kết quả gồm từ vựng, kanji, ngữ pháp; nút mở Mazii, Jisho, Weblio, Google Dịch |
+| Phân tích văn bản | Dán đoạn tiếng Nhật → tự thêm furigana, liệt kê nghĩa từ, âm Hán Việt của kanji, đọc to |
+| Từ vựng | ~430 từ theo cấp độ, đánh dấu đã thuộc, thêm vào thẻ ôn |
+| Kanji | ~200 chữ N5/N4 có **âm Hán Việt**, On, Kun, nghĩa, ví dụ; N3–N1 tổng hợp từ từ vựng |
+| Ngữ pháp | 120 mẫu: nghĩa, cách chia, ghi chú sắc thái, 2 ví dụ có dịch và nghe |
+| Đọc hiểu | Bài đọc theo cấp, furigana bật/tắt, bản dịch, câu hỏi có giải thích |
+| Nghe hiểu | Hội thoại đọc bằng giọng tiếng Nhật của thiết bị, chỉnh tốc độ, hiện kịch bản sau khi trả lời |
+| Ôn tập thẻ từ | Lặp lại ngắt quãng (1 → 3 → 7 → 14 → 30 → 60 ngày) |
+| Luyện tập JLPT | Trắc nghiệm 10 câu: nghĩa, Việt→Nhật, cách đọc, ngữ pháp, Hán Việt |
+| Thi thử JLPT | Đề mô phỏng N5–N1 theo cấu trúc các phần thi; đồng hồ từng phần, bảng chọn câu, đánh dấu xem lại, tự lưu khi tải lại trang, chấm điểm theo phần, xem lại có giải thích tiếng Việt, lịch sử thi |
+| Đề của bạn | Nhập đề bằng JSON (dán hoặc chọn file) để làm bài với cùng giao diện thi |
+| Tiến độ | XP, chuỗi ngày học, tiến độ từng cấp, biểu đồ điểm thi, xuất/nhập file sao lưu |
+| Tài khoản | Tùy chọn: đăng nhập và đồng bộ đám mây qua Supabase |
 
-## Current package coverage
-- 6 levels: START, N5, N4, N3, N2, N1
-- 240 vocabulary entries and 120 grammar entries (starter corpus)
-- Level-based lesson pages with integrated vocabulary, grammar, sample reading and marking completion
-- Word-based Kanji review list
-- Kana, listening (browser speech synthesis), short reading, quiz, review list and progress dashboard
-- Existing guest/local storage and optional Supabase auth/progress sync
+## Về đề thi chính thức JLPT
+Đề thi JLPT và đề các năm trước thuộc bản quyền của Japan Foundation và JEES, nên **không được đăng lại nguyên văn** lên trang công khai. Trang này:
+- cung cấp **đề mô phỏng tự biên soạn** theo đúng các dạng bài (漢字読み, 表記, 文脈規定, 言い換え類義, 文法形式, 文の組み立て, 読解, 聴解);
+- dẫn link tới **đề mẫu chính thức miễn phí** trên jlpt.jp (https://www.jlpt.jp/samples/forlearners.html);
+- cho phép bạn **tự nhập đề** từ nguồn hợp pháp (sách 公式問題集 đã mua, đề giáo viên cung cấp) để luyện với đồng hồ và chấm điểm. Đề nhập chỉ lưu trong trình duyệt của bạn, không đăng lên mạng.
 
-## Important content limitations
-This is an upgraded runnable package and curriculum scaffold, not a complete commercial school curriculum, not a full JLPT word/kanji/grammar inventory, and not official exam content. Reading texts and listening remain starter samples; listening uses browser text-to-speech rather than native recordings. Some Kanji entries are word-level learning items (reading as used in that word), not a complete character dictionary with all readings, radicals and stroke diagrams. All content is independently authored/paraphrased; it does not reproduce copyrighted textbook chapters.
+### Định dạng đề nhập (JSON)
+Bấm **Thi thử JLPT → Đề của bạn → Chép mẫu** để có mẫu đầy đủ. Tóm tắt:
+```json
+{
+  "title": "Tên đề", "level": "N3",
+  "sections": [
+    { "name": "言語知識（文字・語彙）", "min": 30, "parts": [
+      { "type": "漢字読み", "inst": "Lời dẫn đề", "qs": [
+        { "q": "彼の[[態度]]は失礼だ。", "c": ["たいど","たいどう","だいど","たいと"], "a": 0, "ex": "Giải thích" }
+      ]},
+      { "type": "読解", "inst": "...", "items": [ { "passage": "Đoạn văn", "qs": [ { "q": "...", "c": ["..."], "a": 1 } ] } ] },
+      { "type": "聴解", "inst": "...", "qs": [ { "lines": [["女","..."],["男","..."]], "q": "...", "c": ["..."], "a": 2 } ] }
+    ]}
+  ]
+}
+```
+`a` là vị trí đáp án đúng (bắt đầu từ 0). `[[...]]` = gạch chân, `★` và `＿＿` dùng cho câu sắp xếp. Phần nghe dùng `lines` để máy đọc lời thoại.
 
-## Deploy to GitHub Pages
-1. Download and unzip this package.
-2. Upload/replace the files at the root of your GitHub Pages repository:
-   `index.html`, `app.js`, `styles.css`, `content.js`, `course.js`, `supabase-schema.sql`, `README.md`, `CONTENT_ROADMAP.md`.
-3. Commit the files.
-4. Repository Settings → Pages → ensure the selected branch and root directory are configured.
-5. Wait for deployment and open your Pages URL.
+## Cấu trúc file
+- `index.html` — khung trang, menu
+- `styles.css` — giao diện (máy tính & điện thoại)
+- `app.js` — toàn bộ logic: điều hướng, tra cứu, phân tích văn bản, luyện tập, thi thử, tiến độ, đồng bộ
+- `content.js` — từ vựng & ngữ pháp
+- `kanji.js` — kanji N5/N4 (Hán Việt, On, Kun)
+- `reading.js` — bài đọc & bài nghe luyện tập
+- `exam.js` — đề thi thử mô phỏng N5–N1
+- `config.js` — cấu hình Supabase (để trống = chế độ khách)
+- `supabase-schema.sql` — bảng lưu tiến độ cho Supabase
 
-## Supabase setup (cloud accounts)
-The static site requires your own Supabase project for cloud login/sync.
-1. Create a project in Supabase.
-2. Run `supabase-schema.sql` in SQL Editor.
-3. Copy the Project URL and anon/public key (never service_role).
-4. Enter those values into the two constants near the top of `app.js`.
-5. Configure Auth URL settings with your deployed site URL.
-6. Register individual email accounts on the site.
+Muốn thêm nội dung: chỉ cần sửa các file dữ liệu (`content.js`, `kanji.js`, `reading.js`, `exam.js`) theo đúng định dạng đã có; trang tự cập nhật bài học, tra cứu và luyện tập.
 
-## Offline/guest
-Guest progress is stored locally in the browser on the device. Cloud sync is not available until Supabase is configured.
+## Đăng lên GitHub Pages
+1. Xóa các file cũ trong repo (đặc biệt `course.js` không còn dùng).
+2. Tải toàn bộ file trong thư mục này lên thư mục gốc của repo, commit.
+3. Settings → Pages → chọn nhánh và thư mục gốc (`/root`).
+4. Mở địa chỉ Pages. Nếu trình duyệt còn giữ bản cũ, tải lại trang (Ctrl+F5).
 
-## Safety note
-Never paste Supabase `service_role` credentials into client-side code.
+## Đồng bộ tài khoản (tùy chọn)
+1. Tạo project tại supabase.com.
+2. SQL Editor → chạy `supabase-schema.sql`.
+3. Project Settings → API: chép **Project URL** và **anon public key** vào `config.js`. Không bao giờ dùng `service_role` key.
+4. Authentication → URL Configuration: thêm địa chỉ trang của bạn.
+Khi chưa cấu hình, trang chạy chế độ khách, tiến độ lưu trong trình duyệt (có thể xuất/nhập file ở mục Tiến độ).
 
-
-## v3 fix
-- Unified delegated navigation handling for sidebar, dynamically rendered module buttons, and homepage shortcuts.
-- Prevents navigation event handler conflicts and rerouting to home.
-
-## JLPT timed mock exam (v4 package)
-Added a timed practice exam area for N5-N1 with section timer, answer selection, navigation, section transitions, review/explanations after submission, and local exam history. Questions are original practice items generated from the current small content banks; this is a prototype rather than a complete official-length exam bank. Audio/listening sections and fully validated official exam structure are not yet implemented in this prototype.
-
-
-## v5 hotfix (iPhone sidebar + mock exam)
-- Sidebar navigation now scrolls internally on mobile and desktop when its contents exceed screen height.
-- Mock exam flow rewritten to manage a single timer per section, clamp question navigation, and avoid stale timer loops.
-- This is a hotfix, not a complete JLPT-sized question bank.
-
-## v6 — JLPT-style mock exam redesign
-- Rebuilt mock-exam interface: section structure, timed sections, question navigator, answered state, review flags, end-test scoring/review.
-- N5/N4/N3 separated into vocabulary, grammar/reading, listening; N2/N1 into language knowledge/reading and listening.
-- Listening practice currently uses original scripts and browser Japanese speech synthesis (not recorded exam audio).
-- Original pilot items only; not an official-length or validated JLPT score simulator. Larger bank/audio recording work remains.
-
-
-## v7 exam content rebuild
-- Exam question prompts and answer choices are Japanese-only during testing; Vietnamese appears only in review/explanations.
-- Added level-specific original reading and listening pilot content.
-- This remains a small practice bank, not a full JLPT-length exam; listening uses browser speech synthesis.
-
-
-## v8 corrective pass
-- Expanded listening items from a single item to multiple short independent dialogues per level.
-- Added five short reading practice items per level (still prototype quality, not a full official-pattern bank).
-- Simplified the submit-and-grade control to directly finish and render the results.
-- The question bank remains experimental and should not be advertised as a full JLPT replica.
-
-
-## v9 Exam reliability patch
-- Set-specific rotated question pools, increased section quotas, result review displays choices, submit confirmation.
-- Original generated practice content; still a prototype rather than a full validated official JLPT-length exam.
-
-
-## v10 mobile exam fix
-- Section transitions no longer depend on browser confirm dialogs.
-- End-and-score button directly submits results.
-- Listening practice pools expanded with additional original practice variants; variants are clearly described as transformed practice, not authentic JLPT recordings.
+## Giới hạn hiện tại (nói rõ để bạn biết)
+- Kho nội dung là bộ khởi đầu có chọn lọc (~430 từ, 120 mẫu ngữ pháp, ~200 kanji, 12 bài đọc, 18 bài nghe, 5 đề mô phỏng rút gọn ~30 câu), chưa phải toàn bộ lượng kiến thức của JLPT. JLPT không công bố danh sách từ vựng/ngữ pháp chính thức; phân cấp ở đây mang tính tham khảo.
+- Phần nghe dùng giọng đọc máy (text-to-speech) của thiết bị, không phải ghi âm người bản xứ; chất lượng phụ thuộc thiết bị/trình duyệt.
+- Phân tích văn bản dựa trên kho từ của trang và nhận diện động từ/tính từ chia ở mức cơ bản; từ không có trong kho được dẫn link sang từ điển trực tuyến.
+- Tỷ lệ đúng trong thi thử chỉ để tham khảo, không quy đổi được sang điểm chính thức của JLPT.
