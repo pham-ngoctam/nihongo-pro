@@ -188,25 +188,65 @@ function romajiToKana(input) {
 }
 
 /* ---------- giọng đọc tiếng Nhật ---------- */
+// Phân biệt giọng nam / nữ: ưu tiên dùng 2 giọng khác nhau của thiết bị; nếu thiết bị chỉ có 1 giọng thì đổi cao độ + tốc độ thật rõ.
+const MALE_RE = /ichiro|keita|otoya|hattori|daichi|naoki|takumi|kenji|shinji|hiroshi|masaru|male(?!.*female)|男性|ja-jp-x-jac|ja-jp-x-jad/i;
+const FEMALE_RE = /haruka|ayumi|sayaka|nanami|kyoko|o-ren|mizuki|aoi|mayu|shiori|nozomi|kaori|female|女性|ja-jp-x-htm|ja-jp-x-jab/i;
+const isMaleSpk = (w) => /^(男|父|息子|兄|弟|夫|店長男)/.test(w);
+const isFemaleSpk = (w) => /^(女|母|娘|姉|妹|妻)/.test(w);
 const tts = {
   rate: store.get("nihongoPro.rate", 0.9),
-  voice() { const vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; return vs.find((v) => /ja[-_]JP/i.test(v.lang)) || vs.find((v) => /^ja/i.test(v.lang)) || null; },
+  pref: store.get("nihongoPro.voices", { m: "", f: "" }),
+  jaVoices() { const vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; return vs.filter((v) => /^ja([-_]|$)/i.test(v.lang)); },
+  voice() { const js = tts.jaVoices(); return js.find((v) => /ja[-_]JP/i.test(v.lang) && v.default) || js.find((v) => /ja[-_]JP/i.test(v.lang)) || js[0] || null; },
+  // trả về { voice, distinct } cho giới tính g ("m" | "f")
+  voiceFor(g) {
+    const js = tts.jaVoices(); if (!js.length) return { voice: null, distinct: false };
+    const byName = (n) => n && js.find((v) => v.name === n);
+    const m = byName(tts.pref.m) || js.find((v) => MALE_RE.test(v.name + " " + v.voiceURI));
+    const f = byName(tts.pref.f) || js.find((v) => FEMALE_RE.test(v.name + " " + v.voiceURI) && v !== m) || js.find((v) => v !== m);
+    const distinct = !!(m && f && m !== f);
+    if (g === "m") return { voice: m || tts.voice(), distinct };
+    return { voice: f || tts.voice(), distinct };
+  },
   stop() { if (window.speechSynthesis) speechSynthesis.cancel(); },
   say(text, opt = {}) {
     if (!window.speechSynthesis) { toast("Trình duyệt này không hỗ trợ đọc tiếng Nhật."); return; }
     const u = new SpeechSynthesisUtterance(String(text).replace(/[＿★（）()]/g, " "));
-    u.lang = "ja-JP"; const v = tts.voice(); if (v) u.voice = v;
-    u.rate = opt.rate || tts.rate; u.pitch = opt.pitch || 1;
-    if (opt.onend) u.onend = opt.onend;
+    u.lang = "ja-JP"; const v = opt.voice || tts.voice(); if (v) u.voice = v;
+    u.rate = (opt.rate || tts.rate) * (opt.rateMul || 1); u.pitch = opt.pitch || 1;
+    if (opt.onend) { u.onend = opt.onend; u.onerror = opt.onend; }
     speechSynthesis.speak(u);
+  },
+  speakerOpt(who) {
+    const g = isMaleSpk(who) ? "m" : isFemaleSpk(who) ? "f" : "";
+    if (!g) return { voice: tts.voice(), pitch: 1 }; // người dẫn (ナ, アナ…)
+    const { voice, distinct } = tts.voiceFor(g);
+    if (distinct) return { voice, pitch: g === "m" ? 0.9 : 1.1 };
+    // chỉ có 1 giọng: hạ/nâng cao độ mạnh và đổi nhẹ tốc độ để nghe khác nhau rõ
+    return { voice, pitch: g === "m" ? 0.45 : 1.6, rateMul: g === "m" ? 0.92 : 1.05 };
   },
   dialogue(lines, done) {
     tts.stop();
     if (!tts.voice() && window.speechSynthesis) toast("Không tìm thấy giọng tiếng Nhật trên thiết bị — âm thanh có thể không chuẩn.");
-    lines.forEach(([who, text], idx) => tts.say(text, { pitch: /^(男|父|息子|兄|弟|夫)/.test(who) ? 0.75 : /^(女|母|娘|姉|妹|妻)/.test(who) ? 1.25 : 1, onend: idx === lines.length - 1 ? done : null }));
+    lines.forEach(([who, text], idx) => tts.say(text, { ...tts.speakerOpt(who), onend: idx === lines.length - 1 ? done : null }));
   }
 };
-if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { };
+if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => { }; }
+function voiceSettings() {
+  const js = tts.jaVoices();
+  const opts = (sel) => `<option value="">Tự động</option>${js.map((v) => `<option value="${esc(v.name)}" ${v.name === sel ? "selected" : ""}>${esc(v.name)}</option>`).join("")}`;
+  const auto = tts.voiceFor("m");
+  openModal(`<h2>Giọng đọc</h2>
+  <p class="muted tiny">Thiết bị này có <b>${js.length}</b> giọng tiếng Nhật. ${!js.length ? "Không tìm thấy giọng tiếng Nhật — hãy cài thêm theo mẹo bên dưới." : auto.distinct ? "Đang dùng 2 giọng khác nhau cho nam và nữ." : js.length > 1 ? "Chưa nhận ra giọng nam/nữ — hãy chọn thử bên dưới." : "Chỉ có 1 giọng nên nam/nữ được phân biệt bằng cao độ (trầm/cao)."}</p>
+  ${js.length ? `<label class="field">Giọng nam <select data-voice-pick="m">${opts(tts.pref.m)}</select></label> <button class="secondary-btn" data-voice-test="m">▶ Nghe thử</button>
+  <label class="field">Giọng nữ <select data-voice-pick="f">${opts(tts.pref.f)}</select></label> <button class="secondary-btn" data-voice-test="f">▶ Nghe thử</button>` : ""}
+  <p class="tiny muted">Mẹo: Windows/Edge thường có Nanami (nữ) và Keita (nam); macOS/iPhone có Kyoko (nữ) và Otoya (nam) — tải thêm trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói › Tiếng Nhật. Android: cài “Speech Services by Google” và tải gói tiếng Nhật.</p>`);
+}
+document.addEventListener("change", (e) => { const t = e.target.closest("[data-voice-pick]"); if (!t) return; tts.pref[t.dataset.voicePick] = t.value; store.set("nihongoPro.voices", tts.pref); });
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-voice-test]"); if (t) { tts.stop(); const g = t.dataset.voiceTest; tts.dialogue([[g === "m" ? "男" : "女", g === "m" ? "こんにちは。男の人の声です。" : "こんにちは。女の人の声です。"]]); return; }
+  if (e.target.closest("[data-voice-settings]")) voiceSettings();
+});
 
 /* ---------- kana ---------- */
 const KANA = (() => {
@@ -511,7 +551,7 @@ views.listening = (lv) => {
   const list = R.listening[lv] || [];
   main(`${pageHead("LISTENING", "Nghe hiểu", "Bấm ▶ để nghe hội thoại (giọng đọc tiếng Nhật của trình duyệt), sau đó chọn đáp án. Kịch bản và bản dịch hiện sau khi trả lời.")}
   ${levelChips("data-listening", lv)}
-  <div class="toolbar"><span class="muted">Tốc độ đọc:</span>${[0.7, 0.9, 1.1].map((r) => `<button class="chip ${tts.rate === r ? "active" : ""}" data-rate="${r}">${r === 0.7 ? "Chậm" : r === 0.9 ? "Vừa" : "Nhanh"}</button>`).join("")}</div>
+  <div class="toolbar"><span class="muted">Tốc độ đọc:</span>${[0.7, 0.9, 1.1].map((r) => `<button class="chip ${tts.rate === r ? "active" : ""}" data-rate="${r}">${r === 0.7 ? "Chậm" : r === 0.9 ? "Vừa" : "Nhanh"}</button>`).join("")}<button class="chip" data-voice-settings>🔊 Giọng nam/nữ</button></div>
   <div id="lQuiz"></div>
   <article class="content-card"><p class="tiny muted">Âm thanh được tạo bằng công nghệ đọc văn bản (text-to-speech) của thiết bị, không phải bản ghi âm của người bản xứ. Trên iPhone/iPad nên dùng Safari; nếu không có tiếng, kiểm tra nút gạt im lặng.</p></article>`);
   inlineQuestions($("#lQuiz"), list, 3, (q, qi) => `<div class="listening-panel"><b>${esc(q.title || "Bài " + (qi + 1))}</b><div class="inline-actions"><button class="primary-btn" data-play="${lv}:${qi}">▶ Nghe</button><button class="secondary-btn" data-stop>⏹ Dừng</button></div></div>`);
@@ -749,7 +789,7 @@ function examScreen() {
    <div class="q-number">${q.listen ? (q.ban || `${inMondai}${BAN}`) : `<span class="qn">${RUN.cur + 1}</span>`}</div>
    ${q.lines ? `<div class="listening-panel"><div class="inline-actions"><button class="primary-btn" data-exam-play ${RUN.oncePlay && played ? "disabled" : ""}>${played ? "Đã phát" : "▶ Phát âm thanh"}</button>${RUN.oncePlay ? "" : `<button class="secondary-btn" data-stop>⏹ Dừng</button>`}</div>
      <small class="muted">${RUN.oncePlay ? "Như thi thật: mỗi câu chỉ được nghe <b>một lần</b>." : "Có thể nghe lại."} ${q.audioChoices ? "Các lựa chọn chỉ được đọc, không in trên đề." : ""}</small>
-     <label class="switch tiny"><input type="checkbox" data-exam-once ${RUN.oncePlay ? "checked" : ""}> Chế độ thi thật (nghe 1 lần)</label></div>` : ""}
+     <button class="chip" data-voice-settings>🔊 Giọng nam/nữ</button> <label class="switch tiny"><input type="checkbox" data-exam-once ${RUN.oncePlay ? "checked" : ""}> Chế độ thi thật (nghe 1 lần)</label></div>` : ""}
    ${q.audioChoices ? `<p class="exam-prompt muted">${q.q ? "（" + esc(q.listen ? "" : q.q) + "）" : ""}</p>` : (/^\{\d+\}$/.test(q.q) ? "" : `<p class="exam-prompt">${qHTML(q.q)}</p>`)}
    <div class="exam-choices ${q.audioChoices ? "audio-only" : ""}">${q.order.map((ci, k) => `<button class="exam-choice ${ans === ci ? "selected" : ""}" data-exam-pick="${ci}"><span class="num">${k + 1}</span>${q.audioChoices ? "" : qHTML(q.c[ci])}</button>`).join("")}</div>
   </article>
