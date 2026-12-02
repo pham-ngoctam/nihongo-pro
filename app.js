@@ -682,6 +682,14 @@ const JLPT_SPEC = {
   N5: { pass: 80, total: 180, areas: [{ key: "lang", name: "言語知識（文字・語彙・文法）・読解", max: 120, min: 38 }, { key: "listen", name: "聴解", max: 60, min: 19 }] }
 };
 const FULL = window.NP_EXAMS_FULL || {};
+// Đề 第2回 trở đi chỉ ghi câu hỏi; tên phần, thời gian, số/loại 問題, lời dẫn, ví dụ lấy từ đề 第1回 cùng cấp.
+Object.values(FULL).forEach((list) => list.forEach((ex, i) => {
+  if (!i) return; const base = list[0];
+  ex.sections.forEach((sec, si) => {
+    const bs = base.sections[si] || {}; sec.name = sec.name || bs.name; sec.min = sec.min || bs.min;
+    (sec.mondai || []).forEach((m, mi) => { const bm = (bs.mondai || [])[mi] || {}; ["no", "type", "area", "inst", "rei", "audioChoices", "fixedOrder"].forEach((k) => { if (m[k] === undefined && bm[k] !== undefined) m[k] = bm[k]; }); });
+  });
+}));
 function examSource(id) {
   if (id.startsWith("full:")) { const [, lv, n] = id.split(":"); const ex = (FULL[lv] || [])[+n]; return ex ? { id, level: lv, title: ex.title, sections: ex.sections, builtin: true, full: true } : null; }
   if (id.startsWith("builtin:")) { const lv = id.split(":")[1]; return E[lv] ? { id, level: lv, title: `Đề mô phỏng ${lv} — số 1`, sections: E[lv].sections, builtin: true } : null; }
