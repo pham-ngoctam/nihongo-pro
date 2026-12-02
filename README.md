@@ -81,7 +81,7 @@ Tiến độ (XP, bài đã học, từ đã thuộc, thẻ ôn, lịch sử thi
 Khi chưa cấu hình, trang chạy chế độ khách, tiến độ lưu trong trình duyệt (có thể xuất/nhập file ở mục Tiến độ).
 
 ## Giới hạn hiện tại (nói rõ để bạn biết)
-- Toàn bộ ~8.100 từ vựng N5–N1 đã có nghĩa tiếng Việt (ngắn gọn, chọn nghĩa phổ biến nhất; tra thêm nghĩa khác bằng nút Mazii/Jisho). Nghĩa kanji ngoài bộ N5/N4 biên soạn sẵn đang là tiếng Anh (nhãn EN); âm Hán Việt đã đầy đủ.
+- Toàn bộ ~8.100 từ vựng N5–N1 đã có nghĩa tiếng Việt (ngắn gọn, chọn nghĩa phổ biến nhất; tra thêm nghĩa khác bằng nút Mazii/Jisho). Toàn bộ ~2.200 kanji có âm Hán Việt (đã chọn âm thông dụng nhất) và nghĩa tiếng Việt.
 - JLPT không công bố danh sách từ vựng/ngữ pháp chính thức; phân cấp ở đây mang tính tham khảo.
 - Phần nghe dùng giọng đọc máy (text-to-speech) của thiết bị, không phải ghi âm người bản xứ; chất lượng phụ thuộc thiết bị/trình duyệt.
 - Phân tích văn bản dựa trên kho từ của trang và nhận diện động từ/tính từ chia ở mức cơ bản; từ không có trong kho được dẫn link sang từ điển trực tuyến.
