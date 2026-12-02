@@ -203,7 +203,7 @@ const tts = {
   dialogue(lines, done) {
     tts.stop();
     if (!tts.voice() && window.speechSynthesis) toast("Không tìm thấy giọng tiếng Nhật trên thiết bị — âm thanh có thể không chuẩn.");
-    lines.forEach(([who, text], idx) => tts.say(text, { pitch: who === "男" ? 0.75 : who === "女" ? 1.25 : 1, onend: idx === lines.length - 1 ? done : null }));
+    lines.forEach(([who, text], idx) => tts.say(text, { pitch: /^(男|父|息子|兄|弟|夫)/.test(who) ? 0.75 : /^(女|母|娘|姉|妹|妻)/.test(who) ? 1.25 : 1, onend: idx === lines.length - 1 ? done : null }));
   }
 };
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { };
@@ -641,12 +641,19 @@ function examSource(id) {
   if (id.startsWith("builtin:")) { const lv = id.split(":")[1]; return E[lv] ? { id, level: lv, title: `Đề mô phỏng ${lv} — số 1`, sections: E[lv].sections, builtin: true } : null; }
   const c = customExams().find((x) => x.id === id); return c ? { ...c, builtin: false } : null;
 }
+// Đề đầy đủ: thứ tự lựa chọn cố định như đề in sẵn, nhưng xáo trộn theo hạt giống để đáp án không luôn là 1.
+function seededOrder(str, n) {
+  let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  const o = Array.from({ length: n }, (_, k) => k);
+  for (let i = n - 1; i > 0; i--) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; const j = (h >>> 8) % (i + 1); [o[i], o[j]] = [o[j], o[i]]; }
+  return o;
+}
 function buildRun(src) {
   const sections = src.sections.map((s, si) => {
     const qs = [];
     (s.mondai || s.parts || []).forEach((p, pi) => {
       const keep = p.fixedOrder || p.audioChoices; // thứ tự cố định: đề thật in sẵn 1–4
-      const push = (q, passage) => qs.push({ type: p.type, no: p.no || pi + 1, inst: p.inst || "", rei: p.rei || "", area: p.area || "", audioChoices: !!p.audioChoices, listen: !!(q.lines || p.listen), q: q.q || "", c: q.c, a: q.a, ex: q.ex || "", passage: passage || q.passage || null, lines: q.lines || null, order: keep || src.full ? q.c.map((_, k) => k) : shuffle(q.c.map((_, k) => k)) });
+      const push = (q, passage) => qs.push({ type: p.type, no: p.no || pi + 1, inst: p.inst || "", rei: p.rei || "", area: p.area || "", audioChoices: !!p.audioChoices, listen: !!(q.lines || p.listen), q: q.q || "", c: q.c, a: q.a, ex: q.ex || "", passage: passage || q.passage || null, lines: q.lines || null, ban: q.ban || "", order: p.fixedOrder ? q.c.map((_, k) => k) : src.full ? seededOrder((q.q || "") + (q.lines ? JSON.stringify(q.lines) : "") + q.c.join("|"), q.c.length) : keep ? q.c.map((_, k) => k) : shuffle(q.c.map((_, k) => k)) });
       (p.qs || []).forEach((q) => push(q));
       (p.items || []).forEach((it) => (it.qs || []).forEach((q) => push(q, it.passage)));
     });
@@ -729,17 +736,17 @@ function examScreen() {
   const pkey = RUN.sec + ":" + RUN.cur, played = !!RUN.played[pkey];
   const groups = []; S.qs.forEach((x, k) => { const g = groups[groups.length - 1]; if (g && g.no === x.no) g.items.push(k); else groups.push({ no: x.no, type: x.type, items: [k] }); });
   const kana = RUN.level === "N5" || RUN.level === "N4", MON = kana ? "もんだい" : "問題", BAN = kana ? "ばん" : "番";
-  const label = (x, k) => x.listen ? `${k - S.qs.findIndex((y) => y.no === x.no) + 1}${BAN}` : `${k + 1}`;
+  const label = (x, k) => x.ban ? x.ban : x.listen ? `${k - S.qs.findIndex((y) => y.no === x.no) + 1}${BAN}` : `${k + 1}`;
   $("#main").innerHTML = `
   <div class="exam-top"><div><b>${esc(RUN.title)}</b><small>${esc(S.name)} · Phần ${RUN.sec + 1}/${RUN.sections.length}</small></div><div class="timer" id="examTimer">⏱ ${fmtTime(RUN.endAt - Date.now())}</div></div>
   <details class="marksheet" ${(ui.msOpen ?? innerWidth > 700) ? "open" : ""}><summary>解答用紙 · Bảng trả lời (${RUN.answers[RUN.sec].filter((x) => x !== null).length}/${S.qs.length})</summary>
   ${groups.map((g) => `<div class="ms-row"><span class="ms-no">${MON}${g.no}</span><div class="exam-nav">${g.items.map((k) => { const x = S.qs[k], a = RUN.answers[RUN.sec][k]; return `<button class="chip ${k === RUN.cur ? "current" : ""} ${a !== null ? "answered" : ""} ${RUN.flags[RUN.sec][k] ? "flagged" : ""}" data-exam-go="${k}" title="${esc(x.type)}">${label(x, k)}${a !== null ? `<i>${x.order.indexOf(a) + 1}</i>` : ""}</button>`; }).join("")}</div></div>`).join("")}</details>
   <article class="exam-question">
    <div class="mondai-head"><b>${MON}${q.no}</b><span class="badge">${esc(q.type)}</span></div>
-   ${q.inst ? `<p class="exam-inst ${isFirstOfMondai ? "" : "repeat"}">${qHTML(q.inst)}</p>` : ""}
+   ${q.inst ? `<p class="exam-inst ${isFirstOfMondai || (prevQ && prevQ.inst !== q.inst) ? "" : "repeat"}">${qHTML(q.inst)}</p>` : ""}
    ${q.rei && isFirstOfMondai ? `<div class="rei"><b>（れい）</b>${qHTML(q.rei)}</div>` : ""}
    ${q.passage ? `<div class="exam-passage ${showPassage ? "" : "repeat"}">${qHTML(q.passage)}</div>` : ""}
-   <div class="q-number">${q.listen ? `${inMondai}${BAN}` : `<span class="qn">${RUN.cur + 1}</span>`}</div>
+   <div class="q-number">${q.listen ? (q.ban || `${inMondai}${BAN}`) : `<span class="qn">${RUN.cur + 1}</span>`}</div>
    ${q.lines ? `<div class="listening-panel"><div class="inline-actions"><button class="primary-btn" data-exam-play ${RUN.oncePlay && played ? "disabled" : ""}>${played ? "Đã phát" : "▶ Phát âm thanh"}</button>${RUN.oncePlay ? "" : `<button class="secondary-btn" data-stop>⏹ Dừng</button>`}</div>
      <small class="muted">${RUN.oncePlay ? "Như thi thật: mỗi câu chỉ được nghe <b>một lần</b>." : "Có thể nghe lại."} ${q.audioChoices ? "Các lựa chọn chỉ được đọc, không in trên đề." : ""}</small>
      <label class="switch tiny"><input type="checkbox" data-exam-once ${RUN.oncePlay ? "checked" : ""}> Chế độ thi thật (nghe 1 lần)</label></div>` : ""}

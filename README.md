@@ -16,7 +16,7 @@ Trang web tĩnh (HTML/CSS/JS thuần, không cần build), giải thích bằng 
 | Nghe hiểu | 8 bài mỗi cấp, hội thoại đọc bằng giọng tiếng Nhật của thiết bị, chỉnh tốc độ, hiện kịch bản sau khi trả lời |
 | Ôn tập thẻ từ | Lặp lại ngắt quãng (1 → 3 → 7 → 14 → 30 → 60 ngày) |
 | Luyện tập JLPT | Trắc nghiệm 10 câu: nghĩa, Việt→Nhật, cách đọc, ngữ pháp, Hán Việt |
-| Thi thử JLPT | Đề mô phỏng N5–N1 theo cấu trúc các phần thi; đồng hồ từng phần, bảng chọn câu, đánh dấu xem lại, tự lưu khi tải lại trang, chấm điểm theo phần, xem lại có giải thích tiếng Việt, lịch sử thi |
+| Thi thử JLPT | **Đề đầy đủ N5–N1** theo bảng 問題の構成 chính thức (cùng phần thi, thời gian, thứ tự 問題, số câu, lời dẫn, đánh số; nghe chỉ phát 1 lần; chấm theo 得点区分 với 合格点・基準点) + đề rút gọn; đồng hồ từng phần, bảng chọn câu, đánh dấu xem lại, tự lưu khi tải lại trang, chấm điểm theo phần, xem lại có giải thích tiếng Việt, lịch sử thi |
 | Đề của bạn | Nhập đề bằng JSON (dán hoặc chọn file) để làm bài với cùng giao diện thi |
 | Tiến độ | XP, chuỗi ngày học, tiến độ từng cấp, biểu đồ điểm thi, xuất/nhập file sao lưu |
 | Hồ sơ người học | Mỗi người một hồ sơ (tên, ảnh đại diện, mã PIN tùy chọn), tiến độ lưu riêng trong trình duyệt — không cần đăng ký |
@@ -56,7 +56,8 @@ Bấm **Thi thử JLPT → Đề của bạn → Chép mẫu** để có mẫu �
 - `vocab.js` — từ vựng JLPT N5–N1
 - `kanji.js` — kanji N5–N1 (Hán Việt, On, Kun) — giấy phép CC BY-SA 4.0
 - `reading.js` — bài đọc & bài nghe luyện tập
-- `exam.js` — đề thi thử mô phỏng N5–N1
+- `exam.js` — đề rút gọn N5–N1
+- `exams-full.js`, `exams-full-n4.js`, `exams-full-n3.js`, `exams-full-n2.js`, `exams-full-n1.js` — đề thi thử đầy đủ (N5 67 câu, N4 85, N3 102, N2 107, N1 108)
 - `config.js` — cấu hình Supabase (để trống = chế độ khách)
 - `supabase-schema.sql` — bảng lưu tiến độ cho Supabase
 
