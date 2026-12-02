@@ -627,21 +627,32 @@ function runQuiz({ title, back, qs, xp, tag, onFinish }) {
 
 /* ---------- THI THỬ JLPT ---------- */
 function customExams() { return store.get(CUSTOM_EXAM_KEY, []); }
+/* Cấu trúc điểm JLPT (得点区分・合格点・基準点) theo công bố của JLPT */
+const JLPT_SPEC = {
+  N1: { pass: 100, total: 180, areas: [{ key: "lang", name: "言語知識（文字・語彙・文法）", max: 60, min: 19 }, { key: "read", name: "読解", max: 60, min: 19 }, { key: "listen", name: "聴解", max: 60, min: 19 }] },
+  N2: { pass: 90, total: 180, areas: [{ key: "lang", name: "言語知識（文字・語彙・文法）", max: 60, min: 19 }, { key: "read", name: "読解", max: 60, min: 19 }, { key: "listen", name: "聴解", max: 60, min: 19 }] },
+  N3: { pass: 95, total: 180, areas: [{ key: "lang", name: "言語知識（文字・語彙・文法）", max: 60, min: 19 }, { key: "read", name: "読解", max: 60, min: 19 }, { key: "listen", name: "聴解", max: 60, min: 19 }] },
+  N4: { pass: 90, total: 180, areas: [{ key: "lang", name: "言語知識（文字・語彙・文法）・読解", max: 120, min: 38 }, { key: "listen", name: "聴解", max: 60, min: 19 }] },
+  N5: { pass: 80, total: 180, areas: [{ key: "lang", name: "言語知識（文字・語彙・文法）・読解", max: 120, min: 38 }, { key: "listen", name: "聴解", max: 60, min: 19 }] }
+};
+const FULL = window.NP_EXAMS_FULL || {};
 function examSource(id) {
+  if (id.startsWith("full:")) { const [, lv, n] = id.split(":"); const ex = (FULL[lv] || [])[+n]; return ex ? { id, level: lv, title: ex.title, sections: ex.sections, builtin: true, full: true } : null; }
   if (id.startsWith("builtin:")) { const lv = id.split(":")[1]; return E[lv] ? { id, level: lv, title: `Đề mô phỏng ${lv} — số 1`, sections: E[lv].sections, builtin: true } : null; }
   const c = customExams().find((x) => x.id === id); return c ? { ...c, builtin: false } : null;
 }
 function buildRun(src) {
   const sections = src.sections.map((s, si) => {
     const qs = [];
-    (s.parts || []).forEach((p) => {
-      const push = (q, passage) => qs.push({ type: p.type, inst: p.inst || "", q: q.q || "", c: q.c, a: q.a, ex: q.ex || "", passage: passage || q.passage || null, lines: q.lines || null, order: shuffle(q.c.map((_, k) => k)) });
+    (s.mondai || s.parts || []).forEach((p, pi) => {
+      const keep = p.fixedOrder || p.audioChoices; // thứ tự cố định: đề thật in sẵn 1–4
+      const push = (q, passage) => qs.push({ type: p.type, no: p.no || pi + 1, inst: p.inst || "", rei: p.rei || "", area: p.area || "", audioChoices: !!p.audioChoices, listen: !!(q.lines || p.listen), q: q.q || "", c: q.c, a: q.a, ex: q.ex || "", passage: passage || q.passage || null, lines: q.lines || null, order: keep || src.full ? q.c.map((_, k) => k) : shuffle(q.c.map((_, k) => k)) });
       (p.qs || []).forEach((q) => push(q));
       (p.items || []).forEach((it) => (it.qs || []).forEach((q) => push(q, it.passage)));
     });
     return { name: s.name, vi: s.vi || "", min: s.min || Math.max(5, Math.ceil(qs.length * 1.2)), qs };
   });
-  return { id: src.id, level: src.level, title: src.title, sections, sec: 0, cur: 0, answers: sections.map((s) => s.qs.map(() => null)), flags: sections.map((s) => s.qs.map(() => false)), endAt: null, started: Date.now(), finished: false };
+  return { id: src.id, level: src.level, title: src.title, full: !!src.full, oncePlay: !!src.full, played: {}, sections, sec: 0, cur: 0, answers: sections.map((s) => s.qs.map(() => null)), flags: sections.map((s) => s.qs.map(() => false)), endAt: null, started: Date.now(), finished: false };
 }
 let RUN = store.get(runKey(), null);
 let examTimer = null;
@@ -652,8 +663,12 @@ views.exam = () => {
   const cust = customExams();
   main(`${pageHead("JLPT MOCK TEST", "Thi thử JLPT", "Làm bài theo cấu trúc các phần thi của JLPT, có đồng hồ đếm ngược từng phần, bảng chọn câu, đánh dấu câu cần xem lại, chấm điểm và giải thích bằng tiếng Việt.")}
   ${RUN && !RUN.finished ? `<article class="content-card warn"><b>Bạn đang làm dở: ${esc(RUN.title)}</b><div class="inline-actions left"><button class="primary-btn" data-exam-resume>Tiếp tục làm bài</button><button class="secondary-btn" data-exam-abandon>Hủy bài đang làm</button></div></article>` : ""}
-  <article class="content-card"><h2>① Đề mô phỏng (tự biên soạn)</h2><p class="muted">Đề rút gọn khoảng 30 câu, gồm đủ các phần: 漢字読み・表記・文脈規定・言い換え・文法・文の組み立て・読解・聴解. Thứ tự đáp án được xáo trộn mỗi lần làm.</p>
+  <article class="content-card"><h2>① Đề thi thử đầy đủ (theo cấu trúc đề thật)</h2>
+  <p class="muted">Bố cục giống đề JLPT hiện hành: cùng các phần thi và thời gian, cùng thứ tự, tên và số câu của từng ${"問題"}, lời dẫn đề, đánh số câu, phần nghe chỉ phát 1 lần, câu 発話表現・即時応答 chỉ nghe lựa chọn. Chấm điểm theo 得点区分 với 合格点・基準点. Câu hỏi do Nihongo Pro tự biên soạn.</p>
   ${levelChips("data-examlv", lv, JLPT)}
+  ${(FULL[lv] || []).length ? (FULL[lv] || []).map((ex, i) => { const cnt = (sec) => sec.mondai.reduce((a, m) => a + (m.qs || []).length + (m.items || []).reduce((b, it) => b + it.qs.length, 0), 0); return `<div class="full-exam"><div class="row-between"><b>${esc(ex.title)}</b><button class="primary-btn" data-exam-start="full:${lv}:${i}">Bắt đầu →</button></div>
+   ${ex.sections.map((sec) => `<details class="exam-structure"><summary><b>${esc(sec.name)}</b> · ${sec.min}分 · ${cnt(sec)}問</summary><table class="score-table"><tbody>${sec.mondai.map((m) => `<tr><td>${lv === "N5" || lv === "N4" ? "もんだい" : "問題"}${m.no}</td><td>${esc(m.type)}</td><td>${(m.qs || []).length + (m.items || []).reduce((b, it) => b + it.qs.length, 0)}問</td></tr>`).join("")}</tbody></table></details>`).join("")}</div>`; }).join("") : `<p class="muted">Đề đầy đủ cho cấp ${lv} đang được biên soạn.</p>`}
+  <h3>Đề rút gọn (luyện nhanh ~30 câu)</h3>
   <div class="exam-structure">${E[lv].sections.map((s) => `<div class="lesson-row"><div><b>${esc(s.name)}</b><small>${esc(s.vi)}</small></div><span class="badge">${s.min} phút</span></div>`).join("")}</div>
   <button class="primary-btn" data-exam-start="builtin:${lv}">Bắt đầu đề ${lv} →</button></article>
 
@@ -700,7 +715,7 @@ function startExam(id) {
   RUN = buildRun(src); RUN.endAt = Date.now() + RUN.sections[0].min * 60e3; saveRun(); examScreen();
 }
 function fmtTime(ms) { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
-const qHTML = (s) => esc(s).replace(/\[\[(.+?)\]\]/g, "<u>$1</u>").replace(/★/g, '<span class="star">★</span>').replace(/＿＿/g, '<span class="blank">　　</span>').replace(/\n/g, "<br>");
+const qHTML = (s) => esc(s).replace(/\[\[(.+?)\]\]/g, "<u>$1</u>").replace(/★/g, '<span class="star">★</span>').replace(/＿＿/g, '<span class="blank">　　</span>').replace(/\{(\d+)\}/g, '<span class="blank-no">$1</span>').replace(/\n/g, "<br>");
 function examScreen() {
   if (!RUN) return views.exam();
   if (location.hash !== "#/exam/run") { history.replaceState(null, "", "#/exam/run"); }
@@ -708,16 +723,28 @@ function examScreen() {
   const prevQ = S.qs[RUN.cur - 1];
   const showInst = !prevQ || prevQ.inst !== q.inst || prevQ.type !== q.type;
   const showPassage = q.passage && (!prevQ || prevQ.passage !== q.passage);
+  const mondaiStart = S.qs.findIndex((x) => x.no === q.no);
+  const inMondai = RUN.cur - mondaiStart + 1;
+  const isFirstOfMondai = RUN.cur === mondaiStart;
+  const pkey = RUN.sec + ":" + RUN.cur, played = !!RUN.played[pkey];
+  const groups = []; S.qs.forEach((x, k) => { const g = groups[groups.length - 1]; if (g && g.no === x.no) g.items.push(k); else groups.push({ no: x.no, type: x.type, items: [k] }); });
+  const kana = RUN.level === "N5" || RUN.level === "N4", MON = kana ? "もんだい" : "問題", BAN = kana ? "ばん" : "番";
+  const label = (x, k) => x.listen ? `${k - S.qs.findIndex((y) => y.no === x.no) + 1}${BAN}` : `${k + 1}`;
   $("#main").innerHTML = `
   <div class="exam-top"><div><b>${esc(RUN.title)}</b><small>${esc(S.name)} · Phần ${RUN.sec + 1}/${RUN.sections.length}</small></div><div class="timer" id="examTimer">⏱ ${fmtTime(RUN.endAt - Date.now())}</div></div>
-  <div class="exam-nav">${S.qs.map((x, k) => `<button class="chip ${k === RUN.cur ? "current" : ""} ${RUN.answers[RUN.sec][k] !== null ? "answered" : ""} ${RUN.flags[RUN.sec][k] ? "flagged" : ""}" data-exam-go="${k}">${k + 1}</button>`).join("")}</div>
+  <details class="marksheet" ${(ui.msOpen ?? innerWidth > 700) ? "open" : ""}><summary>解答用紙 · Bảng trả lời (${RUN.answers[RUN.sec].filter((x) => x !== null).length}/${S.qs.length})</summary>
+  ${groups.map((g) => `<div class="ms-row"><span class="ms-no">${MON}${g.no}</span><div class="exam-nav">${g.items.map((k) => { const x = S.qs[k], a = RUN.answers[RUN.sec][k]; return `<button class="chip ${k === RUN.cur ? "current" : ""} ${a !== null ? "answered" : ""} ${RUN.flags[RUN.sec][k] ? "flagged" : ""}" data-exam-go="${k}" title="${esc(x.type)}">${label(x, k)}${a !== null ? `<i>${x.order.indexOf(a) + 1}</i>` : ""}</button>`; }).join("")}</div></div>`).join("")}</details>
   <article class="exam-question">
-   <div class="exam-type"><span class="badge">${esc(q.type)}</span> <small class="muted">Câu ${RUN.cur + 1}/${S.qs.length}</small></div>
-   ${q.inst ? `<p class="exam-inst">${esc(q.inst)}</p>` : ""}
-   ${q.passage ? `<div class="exam-passage ${showPassage ? "" : "repeat"}">${esc(q.passage)}</div>` : ""}
-   ${q.lines ? `<div class="listening-panel"><div class="inline-actions"><button class="primary-btn" data-exam-play>▶ Nghe</button><button class="secondary-btn" data-stop>⏹ Dừng</button></div><small class="muted">Có thể nghe lại. Lời thoại sẽ hiện trong phần xem lại sau khi nộp bài.</small></div>` : ""}
-   <p class="exam-prompt">${qHTML(q.q)}</p>
-   <div class="exam-choices">${q.order.map((ci, k) => `<button class="exam-choice ${ans === ci ? "selected" : ""}" data-exam-pick="${ci}"><span class="num">${k + 1}</span>${qHTML(q.c[ci])}</button>`).join("")}</div>
+   <div class="mondai-head"><b>${MON}${q.no}</b><span class="badge">${esc(q.type)}</span></div>
+   ${q.inst ? `<p class="exam-inst ${isFirstOfMondai ? "" : "repeat"}">${qHTML(q.inst)}</p>` : ""}
+   ${q.rei && isFirstOfMondai ? `<div class="rei"><b>（れい）</b>${qHTML(q.rei)}</div>` : ""}
+   ${q.passage ? `<div class="exam-passage ${showPassage ? "" : "repeat"}">${qHTML(q.passage)}</div>` : ""}
+   <div class="q-number">${q.listen ? `${inMondai}${BAN}` : `<span class="qn">${RUN.cur + 1}</span>`}</div>
+   ${q.lines ? `<div class="listening-panel"><div class="inline-actions"><button class="primary-btn" data-exam-play ${RUN.oncePlay && played ? "disabled" : ""}>${played ? "Đã phát" : "▶ Phát âm thanh"}</button>${RUN.oncePlay ? "" : `<button class="secondary-btn" data-stop>⏹ Dừng</button>`}</div>
+     <small class="muted">${RUN.oncePlay ? "Như thi thật: mỗi câu chỉ được nghe <b>một lần</b>." : "Có thể nghe lại."} ${q.audioChoices ? "Các lựa chọn chỉ được đọc, không in trên đề." : ""}</small>
+     <label class="switch tiny"><input type="checkbox" data-exam-once ${RUN.oncePlay ? "checked" : ""}> Chế độ thi thật (nghe 1 lần)</label></div>` : ""}
+   ${q.audioChoices ? `<p class="exam-prompt muted">${q.q ? "（" + esc(q.listen ? "" : q.q) + "）" : ""}</p>` : (/^\{\d+\}$/.test(q.q) ? "" : `<p class="exam-prompt">${qHTML(q.q)}</p>`)}
+   <div class="exam-choices ${q.audioChoices ? "audio-only" : ""}">${q.order.map((ci, k) => `<button class="exam-choice ${ans === ci ? "selected" : ""}" data-exam-pick="${ci}"><span class="num">${k + 1}</span>${q.audioChoices ? "" : qHTML(q.c[ci])}</button>`).join("")}</div>
   </article>
   <div class="exam-actions">
    <button class="secondary-btn" data-exam-move="-1" ${RUN.cur === 0 ? "disabled" : ""}>← Câu trước</button>
@@ -727,6 +754,7 @@ function examScreen() {
   <div class="exam-actions"><button class="primary-btn" data-exam-endsec>${RUN.sec < RUN.sections.length - 1 ? "Nộp phần này & sang phần tiếp" : "Nộp bài & chấm điểm"}</button></div>
   <div id="examConfirm"></div>`;
   window.scrollTo(0, 0);
+  $(".marksheet")?.addEventListener("toggle", (e) => { ui.msOpen = e.target.open; });
   if (!showInst) $(".exam-inst")?.classList.add("repeat");
   clearInterval(examTimer);
   examTimer = setInterval(() => {
@@ -753,7 +781,13 @@ function finishExam() {
   clearInterval(examTimer); RUN.finished = true;
   const per = RUN.sections.map((s, si) => ({ name: s.name, total: s.qs.length, score: s.qs.filter((q, k) => RUN.answers[si][k] === q.a).length }));
   const score = per.reduce((a, b) => a + b.score, 0), total = per.reduce((a, b) => a + b.total, 0);
-  P.examHistory.push({ title: RUN.title, level: RUN.level, score, total, per, date: new Date().toLocaleString("vi-VN") }); P.examHistory = P.examHistory.slice(-50);
+  const spec = JLPT_SPEC[RUN.level];
+  if (RUN.full && spec) {
+    const areas = spec.areas.map((ar) => { let c = 0, t = 0; RUN.sections.forEach((s, si) => s.qs.forEach((q, k) => { if (q.area === ar.key) { t++; if (RUN.answers[si][k] === q.a) c++; } })); return { ...ar, correct: c, count: t, scaled: t ? Math.round(c / t * ar.max) : 0 }; });
+    RUN.scaled = { areas, sum: areas.reduce((a, b) => a + b.scaled, 0), pass: spec.pass, total: spec.total };
+    RUN.scaled.ok = RUN.scaled.sum >= spec.pass && areas.every((a) => a.scaled >= a.min);
+  }
+  P.examHistory.push({ title: RUN.title, level: RUN.level, score, total, per, scaled: RUN.scaled ? RUN.scaled.sum : undefined, date: new Date().toLocaleString("vi-VN") }); P.examHistory = P.examHistory.slice(-50);
   addXP(score * 3);
   const done = RUN; RUN = null; store.del(runKey());
   examResult(done, per, score, total);
@@ -762,13 +796,19 @@ function examResult(run, per, score, total) {
   history.replaceState(null, "", "#/exam/result");
   const pct = Math.round(score / Math.max(1, total) * 100);
   main(`${pageHead("RESULT", "Kết quả: " + esc(run.title), "")}
+  ${run.scaled ? `<article class="study-card center score-report"><span class="eyebrow">得点区分別得点 · Điểm theo phần (quy đổi ước tính)</span>
+   <div class="score-big ${run.scaled.ok ? "" : "ng"}">${run.scaled.sum}<small>/${run.scaled.total}</small></div>
+   <p><b>${run.scaled.ok ? "✅ Đạt (合格)" : "❌ Chưa đạt (不合格)"}</b> · Điểm đỗ (合格点): ${run.scaled.pass}/${run.scaled.total}</p>
+   <table class="score-table"><thead><tr><th>得点区分</th><th>Đúng</th><th>Điểm</th><th>基準点</th></tr></thead><tbody>
+   ${run.scaled.areas.map((a) => `<tr class="${a.scaled >= a.min ? "" : "ng"}"><td>${esc(a.name)}</td><td>${a.correct}/${a.count}</td><td><b>${a.scaled}</b>/${a.max}</td><td>${a.min} ${a.scaled >= a.min ? "✓" : "✗"}</td></tr>`).join("")}</tbody></table>
+   <p class="tiny muted">JLPT thật dùng phương pháp quy đổi theo lý thuyết đáp ứng câu hỏi (IRT), nên điểm ở đây chỉ là ước tính tuyến tính theo tỷ lệ câu đúng. Muốn đỗ phải đạt cả tổng điểm ≥ 合格点 và từng phần ≥ 基準点.</p></article>` : ""}
   <article class="study-card center"><div class="score-big">${score}/${total}</div><p><b>${pct}%</b> câu đúng · ${pct >= 70 ? "Rất tốt! 🎉" : pct >= 55 ? "Khá — tiếp tục ôn các phần còn yếu. 👍" : "Cần ôn thêm — xem kỹ giải thích bên dưới. 💪"}</p>
   <div class="per-section">${per.map((p) => `<div class="per-row"><span>${esc(p.name)}</span><div class="progress-track"><div class="progress-fill" style="width:${p.score / Math.max(1, p.total) * 100}%"></div></div><b>${p.score}/${p.total}</b></div>`).join("")}</div>
   <div class="inline-actions"><a class="primary-btn" href="#/exam">Về trang thi thử</a><button class="secondary-btn" data-exam-wrong>Chỉ hiện câu sai</button></div></article>
   <h2>Xem lại & giải thích</h2>
   <div id="reviewList">${run.sections.map((s, si) => `<h3>${esc(s.name)}</h3>${s.qs.map((q, k) => {
     const a = run.answers[si][k], ok = a === q.a;
-    return `<article class="exam-question review ${ok ? "ok" : "ng"}"><div class="exam-type"><b>${ok ? "✅" : "❌"} Câu ${k + 1}</b> <span class="badge">${esc(q.type)}</span></div>
+    return `<article class="exam-question review ${ok ? "ok" : "ng"}"><div class="exam-type"><b>${ok ? "✅" : "❌"} ${q.no ? `問題${q.no} · ` : ""}Câu ${k + 1}</b> <span class="badge">${esc(q.type)}</span></div>
     ${q.passage && (k === 0 || s.qs[k - 1].passage !== q.passage) ? `<div class="exam-passage">${esc(q.passage)}</div>` : ""}
     ${q.lines ? `<div class="script">${q.lines.map(([w, t]) => `<p><b>${esc(w === "ナ" ? "" : w + "：")}</b>${esc(t)}</p>`).join("")}</div>` : ""}
     <p class="exam-prompt">${qHTML(q.q)}</p>
@@ -1040,13 +1080,23 @@ document.addEventListener("click", (e) => {
     if (ds.examGo) { RUN.cur = +ds.examGo; saveRun(); tts.stop(); examScreen(); return; }
     if (ds.examMove) { RUN.cur = Math.min(Math.max(0, RUN.cur + +ds.examMove), RUN.sections[RUN.sec].qs.length - 1); saveRun(); tts.stop(); examScreen(); return; }
     if (ds.examFlag !== undefined) { RUN.flags[RUN.sec][RUN.cur] = !RUN.flags[RUN.sec][RUN.cur]; saveRun(); examScreen(); return; }
-    if (ds.examPlay !== undefined) { const q = RUN.sections[RUN.sec].qs[RUN.cur]; tts.dialogue([...q.lines, ["ナ", q.q]]); return; }
+    if (ds.examPlay !== undefined) {
+      const q = RUN.sections[RUN.sec].qs[RUN.cur], key = RUN.sec + ":" + RUN.cur;
+      if (RUN.oncePlay && RUN.played[key]) return;
+      RUN.played[key] = true; saveRun(); t.disabled = RUN.oncePlay; t.textContent = "Đang phát…";
+      const seq = [...q.lines];
+      if (q.q && !q.audioChoices) seq.push(["ナ", q.q]);
+      if (q.audioChoices) q.order.forEach((ci, n) => seq.push(["ナ", `${n + 1}、${q.c[ci]}`]));
+      tts.dialogue(seq, () => { t.textContent = "Đã phát"; });
+      return;
+    }
     if (ds.examEndsec !== undefined) { confirmEndSection(); return; }
     if (ds.examConfirm !== undefined) { nextSection(); return; }
     if (ds.examCancel !== undefined) { $("#examConfirm").innerHTML = ""; return; }
   }
   if (ds.examWrong !== undefined) { const on = t.classList.toggle("active"); $$("#reviewList .review.ok").forEach((el) => { el.hidden = on; }); t.textContent = on ? "Hiện tất cả câu" : "Chỉ hiện câu sai"; return; }
 });
+document.addEventListener("change", (e) => { const t = e.target; if (t.dataset && t.dataset.examOnce !== undefined && RUN) { RUN.oncePlay = t.checked; saveRun(); examScreen(); } });
 $("#menuBtn").addEventListener("click", () => { const open = $("#sidebar").classList.toggle("open"); $("#scrim").hidden = !open; });
 $("#scrim").addEventListener("click", () => { $("#sidebar").classList.remove("open"); $("#scrim").hidden = true; });
 $("#modalClose").addEventListener("click", () => $("#modal").close());
