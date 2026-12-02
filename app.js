@@ -783,7 +783,7 @@ function finishExam() {
   const score = per.reduce((a, b) => a + b.score, 0), total = per.reduce((a, b) => a + b.total, 0);
   const spec = JLPT_SPEC[RUN.level];
   if (RUN.full && spec) {
-    const areas = spec.areas.map((ar) => { let c = 0, t = 0; RUN.sections.forEach((s, si) => s.qs.forEach((q, k) => { if (q.area === ar.key) { t++; if (RUN.answers[si][k] === q.a) c++; } })); return { ...ar, correct: c, count: t, scaled: t ? Math.round(c / t * ar.max) : 0 }; });
+    const areas = spec.areas.map((ar) => { let c = 0, t = 0; RUN.sections.forEach((s, si) => s.qs.forEach((q, k) => { if ((spec.areas.some((z) => z.key === q.area) ? q.area : "lang") === ar.key) { t++; if (RUN.answers[si][k] === q.a) c++; } })); return { ...ar, correct: c, count: t, scaled: t ? Math.round(c / t * ar.max) : 0 }; });
     RUN.scaled = { areas, sum: areas.reduce((a, b) => a + b.scaled, 0), pass: spec.pass, total: spec.total };
     RUN.scaled.ok = RUN.scaled.sum >= spec.pass && areas.every((a) => a.scaled >= a.min);
   }
