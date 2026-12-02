@@ -130,5 +130,86 @@ document.addEventListener("click", (e) => {
   mtInto(b.nextElementSibling, text, "en"); b.hidden = true;
 });
 
+/* ---------- Thứ tự nét viết (KanjiVG, CC BY-SA 3.0) ---------- */
+const hexOf = (ch) => ch.codePointAt(0).toString(16).padStart(5, "0");
+const strokeCache = new Map();
+function loadStrokes(ch) {
+  if (!strokeCache.has(ch)) strokeCache.set(ch, fetch(`kvg/${hexOf(ch)}.txt`).then((r) => (r.ok ? r.text() : "")).then((t) => t.split("\n").filter(Boolean)).catch(() => []));
+  return strokeCache.get(ch);
+}
+async function initStrokes(root = document) {
+  for (const box of $$(".stroke-box[data-stroke]", root)) {
+    if (box.dataset.ready) continue; box.dataset.ready = "1";
+    const ch = box.dataset.stroke; const paths = await loadStrokes(ch);
+    if (!paths.length) { box.innerHTML = `<p class="tiny muted">Chưa có dữ liệu nét viết cho chữ này.</p>`; continue; }
+    const start = (d) => { const m = d.match(/^[Mm]\s*([\d.]+)[,\s]+([\d.]+)/); return m ? [+m[1], +m[2]] : [0, 0]; };
+    box.innerHTML = `<div class="stroke-head"><b>Thứ tự nét viết</b> <span class="muted tiny">${paths.length} nét</span>
+      <span class="stroke-ctl"><button class="chip" data-st-play>▶ Xem lại</button><button class="chip" data-st-step>⏭ Từng nét</button><button class="chip" data-st-num>① Số nét</button></span></div>
+      <svg class="stroke-svg" viewBox="0 0 109 109" aria-label="Thứ tự nét viết ${esc(ch)}">
+        <path class="st-grid" d="M54.5 0V109M0 54.5H109"/>
+        <g class="st-ghost">${paths.map((d) => `<path d="${d}"/>`).join("")}</g>
+        <g class="st-ink">${paths.map((d) => `<path d="${d}"/>`).join("")}</g>
+        <g class="st-num">${paths.map((d, i) => { const [x, y] = start(d); return `<text x="${(x - 4).toFixed(1)}" y="${(y - 2).toFixed(1)}">${i + 1}</text>`; }).join("")}</g>
+      </svg>
+      <div class="stroke-strip">${paths.map((_, i) => `<svg viewBox="0 0 109 109"><g class="st-ghost">${paths.map((d) => `<path d="${d}"/>`).join("")}</g><g class="st-done">${paths.slice(0, i + 1).map((d, j) => `<path d="${d}" class="${j === i ? "cur" : ""}"/>`).join("")}</g></svg>`).join("")}</div>`;
+    const ink = $$(".st-ink path", box);
+    ink.forEach((p) => { const L = p.getTotalLength ? p.getTotalLength() : 100; p.style.strokeDasharray = L; p.style.strokeDashoffset = L; p.dataset.len = L; });
+    let timer = null, step = 0;
+    const reset = () => { clearTimeout(timer); step = 0; ink.forEach((p) => { p.style.transition = "none"; p.style.strokeDashoffset = p.dataset.len; }); };
+    const show = (i, dur) => { const p = ink[i]; if (!p) return; void p.getBoundingClientRect(); p.style.transition = `stroke-dashoffset ${dur}ms linear`; p.style.strokeDashoffset = 0; };
+    const play = () => { reset(); const go = (i) => { if (i >= ink.length) return; const dur = Math.max(250, Math.min(900, +ink[i].dataset.len * 9)); show(i, dur); step = i + 1; timer = setTimeout(() => go(i + 1), dur + 150); }; timer = setTimeout(() => go(0), 50); };
+    box.addEventListener("click", (e) => {
+      if (e.target.closest("[data-st-play]")) play();
+      if (e.target.closest("[data-st-step]")) { if (step >= ink.length) reset(); clearTimeout(timer); show(step, 500); step++; }
+      if (e.target.closest("[data-st-num]")) box.classList.toggle("show-num");
+    });
+    play();
+  }
+}
+
+/* ---------- Vẽ tay tra kanji (KanjiCanvas, MIT) ---------- */
+let hwLoading = null;
+function loadScript(src) { return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => bad(new Error("Không tải được " + src)); document.head.appendChild(s); }); }
+function loadKanjiCanvas() {
+  if (window.KanjiCanvas && KanjiCanvas.refPatterns) return Promise.resolve();
+  if (!hwLoading) hwLoading = loadScript("vendor/kanjicanvas/kanji-canvas.js").then(() => loadScript("vendor/kanjicanvas/ref-patterns.js"));
+  return hwLoading;
+}
+async function openHandwriting(target) {
+  openModal(`<h2>✍️ Vẽ tay tra kanji</h2>
+    <p class="tiny muted">Viết một chữ vào ô (bằng ngón tay hoặc chuột), rồi chọn chữ đúng trong danh sách gợi ý. Viết đúng số nét sẽ cho kết quả chính xác hơn.</p>
+    <div class="hw-wrap"><canvas id="hwCanvas" width="256" height="256"></canvas><div class="hw-loading muted">Đang tải bộ nhận dạng…</div></div>
+    <div class="inline-actions left"><button class="secondary-btn" data-hw-undo>↶ Xóa nét cuối</button><button class="secondary-btn" data-hw-clear>✕ Xóa hết</button></div>
+    <div class="hw-cands" id="hwCands"><span class="muted tiny">Gợi ý sẽ hiện ở đây.</span></div>
+    <div class="hw-picked"><input id="hwPicked" placeholder="Các chữ đã chọn…" readonly><button class="primary-btn" data-hw-search>Tra</button></div>`);
+  $("#hwPicked").dataset.target = target || "";
+  try { await loadKanjiCanvas(); } catch (e) { $(".hw-loading").textContent = e.message; return; }
+  $(".hw-loading")?.remove();
+  KanjiCanvas.init("hwCanvas");
+  const cv = $("#hwCanvas"); cv.dataset.inited = "1";
+  const rec = () => setTimeout(() => {
+    if (!KanjiCanvas["recordedPattern_hwCanvas"] || !KanjiCanvas["recordedPattern_hwCanvas"].length) { $("#hwCands").innerHTML = '<span class="muted tiny">Gợi ý sẽ hiện ở đây.</span>'; return; }
+    const out = String(KanjiCanvas.recognize("hwCanvas") || "").trim().split(/\s+/).filter(Boolean);
+    $("#hwCands").innerHTML = out.length ? out.map((c) => `<button class="hw-cand jp" data-hw-pick="${esc(c)}">${esc(c)}</button>`).join("") : '<span class="muted tiny">Chưa nhận ra — viết rõ hơn hoặc đủ nét.</span>';
+  }, 30);
+  cv.addEventListener("mouseup", rec); cv.addEventListener("touchend", rec);
+  rec.ref = rec; openHandwriting.rec = rec;
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-hw-open]")) { const b = e.target.closest("[data-hw-open]"); openHandwriting(b.dataset.hwOpen || ""); return; }
+  if (e.target.closest("[data-hw-undo]") && window.KanjiCanvas) { KanjiCanvas.deleteLast("hwCanvas"); openHandwriting.rec && openHandwriting.rec(); return; }
+  if (e.target.closest("[data-hw-clear]") && window.KanjiCanvas) { KanjiCanvas.erase("hwCanvas"); openHandwriting.rec && openHandwriting.rec(); return; }
+  const pk = e.target.closest("[data-hw-pick]");
+  if (pk) { const inp = $("#hwPicked"); inp.value += pk.dataset.hwPick; KanjiCanvas.erase("hwCanvas"); $("#hwCands").innerHTML = '<span class="muted tiny">Viết chữ tiếp theo hoặc bấm “Tra”.</span>'; return; }
+  if (e.target.closest("[data-hw-search]")) {
+    const v = $("#hwPicked").value.trim(); if (!v) return;
+    const d = $("#modal"); if (d.close) d.close(); else d.removeAttribute("open");
+    const q = $("#dictQ");
+    if (q) { q.value = (q.value || "") + v; q.dispatchEvent(new Event("input", { bubbles: true })); history.replaceState(null, "", "#/dict/" + encodeURIComponent(q.value)); }
+    else location.hash = "#/dict/" + encodeURIComponent(v);
+  }
+});
+
+window.initStrokes = initStrokes; window.openHandwriting = openHandwriting;
 window.mtInto = mtInto; window.mtNote = mtNote; window.jmdSearchInto = jmdSearchInto; window.MT = MT; window.JMD = JMD;
 })();

@@ -331,3 +331,27 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;b
 .jmd-senses .pos{font-size:12px;color:var(--muted);margin-right:4px}
 .mt-box{margin-top:8px}
 .mt-out{background:var(--soft,#f3f7f4);border-radius:12px;padding:12px;line-height:1.7}
+/* nét viết */
+.stroke-box{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.stroke-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.stroke-ctl{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.stroke-svg{width:200px;height:200px;display:block;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.stroke-svg path,.stroke-strip path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.st-grid{stroke:var(--line);stroke-width:.6;stroke-dasharray:2 2}
+.st-ghost path{stroke:var(--line);stroke-width:3}
+.st-ink path{stroke:var(--ink);stroke-width:3.4}
+.st-num text{font-size:8px;fill:var(--red,#d33);display:none;font-family:system-ui,sans-serif}
+.show-num .st-num text{display:block}
+.stroke-strip{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px;justify-content:center}
+.stroke-strip svg{width:44px;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.st-done path{stroke:var(--ink);stroke-width:4}
+.st-done path.cur{stroke:var(--red,#d33)}
+/* vẽ tay */
+.hw-wrap{position:relative;width:256px;max-width:100%;margin:8px auto}
+#hwCanvas{width:256px;height:256px;border:1px solid var(--line);border-radius:12px;background:#fff;touch-action:none;display:block;
+  background-image:linear-gradient(var(--line),var(--line)),linear-gradient(var(--line),var(--line));background-size:1px 100%,100% 1px;background-position:center;background-repeat:no-repeat}
+.hw-loading{position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.8);border-radius:12px}
+.hw-cands{display:flex;flex-wrap:wrap;gap:6px;min-height:52px;margin:10px 0}
+.hw-cand{font-size:26px;width:48px;height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
+.hw-picked{display:flex;gap:8px}
+.hw-picked input{flex:1;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:20px;background:var(--card);color:var(--ink)}

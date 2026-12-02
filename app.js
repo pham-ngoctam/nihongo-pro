@@ -273,7 +273,7 @@ function setLevel(lv) { ui.level = lv; store.set("nihongoPro.level", lv); }
 const levelChips = (attr, active, list = LEVELS) => `<div class="toolbar" role="tablist">${list.map((l) => `<button class="chip ${l === active ? "active" : ""}" ${attr}="${l}">${l === "START" ? "Nhập môn" : l === "JY" ? "Thường dụng khác" : l}</button>`).join("")}</div>`;
 const pageHead = (eyebrow, title, lead) => `<span class="eyebrow">${eyebrow}</span><h1 class="page-title">${title}</h1>${lead ? `<p class="page-lead">${lead}</p>` : ""}`;
 const speakBtn = (text) => `<button class="icon-btn sm" data-say="${esc(text)}" aria-label="Nghe">🔊</button>`;
-function main(html) { const m = $("#main"); m.innerHTML = html + `<footer>© Nihongo Pro · Giải thích bằng tiếng Việt · Không liên kết với JLPT/JEES/Japan Foundation<br>Dữ liệu: danh sách JLPT của Jonathan Waller (CC BY), JMdict & KANJIDIC2 © EDRDG (CC BY-SA 4.0)</footer>`; m.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+function main(html) { const m = $("#main"); m.innerHTML = html + `<footer>© Nihongo Pro · Giải thích bằng tiếng Việt · Không liên kết với JLPT/JEES/Japan Foundation<br>Dữ liệu: danh sách JLPT của Jonathan Waller (CC BY), JMdict & KANJIDIC2 © EDRDG (CC BY-SA 4.0), nét viết KanjiVG © Ulrich Apel (CC BY-SA 3.0), nhận dạng chữ viết tay KanjiCanvas (MIT)</footer>`; m.focus({ preventScroll: true }); window.scrollTo(0, 0); }
 
 /* ---------- các trang ---------- */
 const views = {};
@@ -393,7 +393,7 @@ function grammarCard(g, open) {
 views.dict = (q) => {
   q = q ? decodeURIComponent(q) : "";
   main(`${pageHead("DICTIONARY", "Tra từ điển", "Gõ chữ Hán, kana, romaji (vd: taberu) hoặc tiếng Việt (vd: ăn, “lam viec”). Tìm trong từ vựng, kanji và ngữ pháp của trang; có nút mở từ điển trực tuyến đầy đủ.")}
-  <form class="search-box" id="dictForm"><input id="dictQ" type="search" value="${esc(q)}" placeholder="Ví dụ: 勉強, べんきょう, benkyou, học" autocomplete="off" autocapitalize="off"><button class="primary-btn" type="submit">Tra</button></form>
+  <form class="search-box" id="dictForm"><input id="dictQ" type="search" value="${esc(q)}" placeholder="Ví dụ: 勉強, べんきょう, benkyou, học" autocomplete="off" autocapitalize="off"><button class="icon-btn" type="button" data-hw-open title="Vẽ tay tra kanji" aria-label="Vẽ tay tra kanji">✍️</button><button class="primary-btn" type="submit">Tra</button></form>
   <div id="dictResult"></div>`);
   $("#dictForm").addEventListener("submit", (e) => { e.preventDefault(); const v = $("#dictQ").value.trim(); history.replaceState(null, "", "#/dict/" + encodeURIComponent(v)); renderDict(v); });
   $("#dictQ").addEventListener("input", (e) => renderDict(e.target.value.trim()));
@@ -419,7 +419,7 @@ function searchDict(q) {
 }
 function renderDict(q) {
   const box = $("#dictResult"); if (!box) return;
-  if (!q) { box.innerHTML = `<article class="content-card"><p class="muted">Kho tra cứu hiện có <b>${DICT.length}</b> từ vựng, <b>${Object.keys(KANJI_MAP).length}</b> kanji có âm Hán Việt và <b>${LEVELS.reduce((s, l) => s + C.grammar[l].length, 0)}</b> mẫu ngữ pháp, cùng từ điển đầy đủ <b>JMdict</b> hơn 217.000 mục (tải theo phần khi tra).</p><div class="inline-actions left"><button class="secondary-btn" data-hw-open>✍️ Vẽ tay tra kanji</button></div></article>`; if (window.jmdSearchInto) jmdSearchInto(""); return; }
+  if (!q) { box.innerHTML = `<article class="content-card"><p class="muted">Kho tra cứu hiện có <b>${DICT.length}</b> từ vựng, <b>${Object.keys(KANJI_MAP).length}</b> kanji có âm Hán Việt và <b>${LEVELS.reduce((s, l) => s + C.grammar[l].length, 0)}</b> mẫu ngữ pháp, cùng từ điển đầy đủ <b>JMdict</b> hơn 217.000 mục (tải theo phần khi tra).</p></article>`; if (window.jmdSearchInto) jmdSearchInto(""); return; }
   const r = searchDict(q);
   const total = r.words.length + r.kanji.length + r.grammar.length;
   box.innerHTML = `${total ? "" : `<article class="content-card"><p>Không tìm thấy “${esc(q)}” trong kho của trang.</p></article>`}
@@ -494,8 +494,9 @@ function showKanji(ch) {
   const words = DICT.filter((d) => d.w.includes(ch)).slice(0, 12);
   openModal(`<div class="kanji-detail"><div class="kanji-big">${esc(k.k)}</div><div><h2>${esc(k.hv)}</h2><p>${k.vi ? "" : '<span class="en-tag">EN</span> '}${esc(k.m)}</p><span class="badge">${k.lv === "JY" ? "Ngoài JLPT" : k.lv}</span></div></div>
   <p><span class="tag">On</span> ${esc(k.on || "—")}　<span class="tag">Kun</span> ${esc(k.kun || "—")}</p>${k.ex ? `<p><span class="tag">Ví dụ</span> <span class="jp-inline">${esc(k.ex)}</span> ${speakBtn(k.ex.replace(/（.*）/, ""))}</p>` : ""}
-  ${words.length ? `<h3>Từ có chứa ${esc(ch)}</h3><ul class="plain-list">${words.map((d) => `<li><b class="jp-inline">${esc(d.w)}</b> ${esc(d.r)} — ${meanHTML(d.m)}</li>`).join("")}</ul>` : ""}
-  <a class="text-btn" target="_blank" rel="noopener" href="https://mazii.net/vi-VN/search/kanji/javi/${encodeURIComponent(ch)}">Xem thứ tự nét & chi tiết trên Mazii ↗</a>`);
+  <div class="stroke-box" data-stroke="${esc(ch)}"></div>
+  ${words.length ? `<h3>Từ có chứa ${esc(ch)}</h3><ul class="plain-list">${words.map((d) => `<li><b class="jp-inline">${esc(d.w)}</b> ${esc(d.r)} — ${meanHTML(d.m)}</li>`).join("")}</ul>` : ""}`);
+  if (window.initStrokes) initStrokes($("#modalBody"));
 }
 function showWord(id) {
   const d = wordById[id]; if (!d) return;
