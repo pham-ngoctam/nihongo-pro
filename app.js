@@ -416,7 +416,7 @@ function searchDict(q) {
 }
 function renderDict(q) {
   const box = $("#dictResult"); if (!box) return;
-  if (!q) { box.innerHTML = `<article class="content-card"><p class="muted">Kho tra cứu hiện có <b>${DICT.length}</b> từ vựng, <b>${Object.keys(KANJI_MAP).length}</b> kanji có âm Hán Việt và <b>${LEVELS.reduce((s, l) => s + C.grammar[l].length, 0)}</b> mẫu ngữ pháp.</p>${externalLinks("日本語")}</article>`; return; }
+  if (!q) { box.innerHTML = `<article class="content-card"><p class="muted">Kho tra cứu hiện có <b>${DICT.length}</b> từ vựng, <b>${Object.keys(KANJI_MAP).length}</b> kanji có âm Hán Việt và <b>${LEVELS.reduce((s, l) => s + C.grammar[l].length, 0)}</b> mẫu ngữ pháp, cùng từ điển đầy đủ <b>JMdict</b> hơn 217.000 mục (tải theo phần khi tra).</p><div class="inline-actions left"><button class="secondary-btn" data-hw-open>✍️ Vẽ tay tra kanji</button></div></article>`; if (window.jmdSearchInto) jmdSearchInto(""); return; }
   const r = searchDict(q);
   const total = r.words.length + r.kanji.length + r.grammar.length;
   box.innerHTML = `${total ? "" : `<article class="content-card"><p>Không tìm thấy “${esc(q)}” trong kho của trang.</p></article>`}
@@ -424,7 +424,9 @@ function renderDict(q) {
    ${r.words.map((d) => `<tr><td class="jp-cell">${esc(d.w)}</td><td>${esc(d.r)}</td><td>${meanHTML(d.m)}</td><td><span class="badge">${d.lv === "START" ? "入門" : d.lv}</span></td><td class="nowrap">${speakBtn(d.w)}<button class="icon-btn sm ${P.known.includes(d.id) ? "on" : ""}" data-known="${esc(d.id)}" title="Đã thuộc">${P.known.includes(d.id) ? "✓" : "☆"}</button></td></tr>`).join("")}</tbody></table></div></article>` : ""}
   ${r.kanji.length ? `<article class="content-card"><h2>Kanji (${r.kanji.length})</h2><div class="kanji-grid">${r.kanji.map(kanjiTile).join("")}</div></article>` : ""}
   ${r.grammar.length ? `<article class="content-card"><h2>Ngữ pháp (${r.grammar.length})</h2>${r.grammar.map(({ g, l }) => `<div class="badge-line"><span class="badge">${l === "START" ? "入門" : l}</span></div>${grammarCard(g, false)}`).join("")}</article>` : ""}
+  <div id="jmdOut"></div>
   <article class="content-card"><h2>Tra thêm ở từ điển trực tuyến</h2>${externalLinks(q)}</article>`;
+  clearTimeout(renderDict.t); renderDict.t = setTimeout(() => window.jmdSearchInto && jmdSearchInto(q), 250);
 }
 function externalLinks(q) {
   const e = encodeURIComponent(q);
@@ -436,7 +438,7 @@ views.text = () => {
   const saved = store.get("nihongoPro.text", "最近、駅の近くに新しい図書館ができました。静かな場所で勉強できるので、学生だけでなく会社員もよく利用しています。");
   main(`${pageHead("TEXT READER", "Phân tích văn bản", "Dán một đoạn tiếng Nhật: trang sẽ nhận diện từ có trong kho, thêm furigana, liệt kê nghĩa tiếng Việt và âm Hán Việt cho kanji. Bấm vào từ để xem chi tiết.")}
   <article class="content-card"><textarea id="textIn" rows="6" placeholder="Dán văn bản tiếng Nhật vào đây…">${esc(saved)}</textarea>
-  <div class="inline-actions left"><button class="primary-btn" id="textGo">Phân tích</button><button class="secondary-btn" id="textSay">🔊 Đọc to</button><button class="secondary-btn" data-stop>⏹ Dừng</button><label class="switch"><input type="checkbox" id="textFuri" ${ui.furigana ? "checked" : ""}> Furigana</label></div></article>
+  <div class="inline-actions left"><button class="primary-btn" id="textGo">Phân tích</button><button class="secondary-btn" id="textSay">🔊 Đọc to</button><button class="secondary-btn" id="textMT">🌐 Dịch sang tiếng Việt</button><button class="secondary-btn" data-stop>⏹ Dừng</button><label class="switch"><input type="checkbox" id="textFuri" ${ui.furigana ? "checked" : ""}> Furigana</label></div></article>
   <div id="textOut"></div>`);
   const run = () => {
     const t = $("#textIn").value; store.set("nihongoPro.text", t);
@@ -450,7 +452,7 @@ views.text = () => {
     ${unknownKanji.length ? `<article class="content-card"><h2>Chữ chưa có trong kho</h2><p class="muted">Bấm để tra ở từ điển trực tuyến:</p><div class="toolbar">${unknownKanji.map((c) => `<a class="chip jp" target="_blank" rel="noopener" href="https://mazii.net/vi-VN/search/kanji/javi/${encodeURIComponent(c)}">${esc(c)} ↗</a>`).join("")}</div></article>` : ""}
     <p class="tiny muted">Lưu ý: bộ phân tích dựa trên kho từ của trang (khoảng ${DICT.length} từ) và nhận diện động từ/tính từ đã chia ở mức cơ bản, nên có thể bỏ sót hoặc tách từ chưa chính xác.</p>`;
   };
-  $("#textGo").onclick = run; $("#textSay").onclick = () => { tts.stop(); tts.say($("#textIn").value); };
+  $("#textGo").onclick = run; $("#textMT").onclick = () => { let b = $("#textMTOut"); if (!b) { $("#textOut").insertAdjacentHTML("afterbegin", `<article class="content-card"><h2>Bản dịch tiếng Việt</h2><div id="textMTOut"></div>${window.mtNote || ""}</article>`); b = $("#textMTOut"); } window.mtInto(b, $("#textIn").value, "ja"); }; $("#textSay").onclick = () => { tts.stop(); tts.say($("#textIn").value); };
   $("#textFuri").onchange = (e) => { ui.furigana = e.target.checked; $(".reader")?.classList.toggle("no-furi", !ui.furigana); };
   run();
 };
@@ -1149,6 +1151,9 @@ $("#scrim").addEventListener("click", () => { $("#sidebar").classList.remove("op
 $("#modalClose").addEventListener("click", () => $("#modal").close());
 $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("#modal").close(); });
 $("#globalSearch").addEventListener("submit", (e) => { e.preventDefault(); const v = $("#globalQ").value.trim(); if (v) go("#/dict/" + encodeURIComponent(v)); });
+
+/* API cho features.js */
+window.NP_API = { $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, speakBtn, meanHTML, fold, tts, get P() { return P; } };
 
 /* ---------- khởi động ---------- */
 renderTopStats(); updateIdentity(); router(); cloud.init();

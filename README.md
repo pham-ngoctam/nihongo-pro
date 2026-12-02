@@ -56,6 +56,8 @@ Bấm **Thi thử JLPT → Đề của bạn → Chép mẫu** để có mẫu �
 - `vocab.js` — từ vựng JLPT N5–N1
 - `kanji.js` — kanji N5–N1 (Hán Việt, On, Kun) — giấy phép CC BY-SA 4.0
 - `reading.js` — bài đọc & bài nghe luyện tập
+- `features.js` — từ điển JMdict đầy đủ, dịch máy sang tiếng Việt, nét viết, vẽ tay tra kanji
+- `dict/` — JMdict (~217.000 mục) chia 512 phần, tạo từ gói @johnmorrisdotca/jisho (dữ liệu JMdict © EDRDG, CC BY-SA 4.0)
 - `exam.js` — đề rút gọn N5–N1
 - `exams-full.js`, `exams-full-n4.js`, `exams-full-n3.js`, `exams-full-n2.js`, `exams-full-n1.js` — đề thi thử đầy đủ (N5 67 câu, N4 85, N3 102, N2 107, N1 108)
 - `config.js` — cấu hình Supabase (để trống = chế độ khách)
