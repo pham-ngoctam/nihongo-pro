@@ -11,7 +11,7 @@ Trang web tĩnh (HTML/CSS/JS thuần, không cần build), giải thích bằng 
 | Phân tích văn bản | Dán đoạn tiếng Nhật → tự thêm furigana, liệt kê nghĩa từ, âm Hán Việt của kanji, đọc to |
 | Từ vựng | ~8.000 từ N5–N1 theo danh sách JLPT của Jonathan Waller (N5 724, N4 676, N3 2.137, N2 1.825, N1 2.699) + 75 từ Nhập môn; có ô lọc |
 | Kanji | ~2.200 chữ N5–N1 (N5 79, N4 166, N3 367, N2 367, N1 1.232) có **âm Hán Việt**, On, Kun, nghĩa, từ ví dụ |
-| Ngữ pháp | Nhập môn 20, N5 65, N4 80, N3–N1 mỗi cấp 20 (đang bổ sung): nghĩa, cách chia, ghi chú, ví dụ có dịch và nghe |
+| Ngữ pháp | ~480 mẫu: Nhập môn 20, N5 65, N4 80, N3 106, N2 105, N1 108: nghĩa, cách chia, ghi chú, ví dụ có dịch và nghe |
 | Đọc hiểu | Bài đọc theo cấp, furigana bật/tắt, bản dịch, câu hỏi có giải thích |
 | Nghe hiểu | Hội thoại đọc bằng giọng tiếng Nhật của thiết bị, chỉnh tốc độ, hiện kịch bản sau khi trả lời |
 | Ôn tập thẻ từ | Lặp lại ngắt quãng (1 → 3 → 7 → 14 → 30 → 60 ngày) |
@@ -52,7 +52,7 @@ Bấm **Thi thử JLPT → Đề của bạn → Chép mẫu** để có mẫu �
 - `styles.css` — giao diện (máy tính & điện thoại)
 - `app.js` — toàn bộ logic: điều hướng, tra cứu, phân tích văn bản, luyện tập, thi thử, tiến độ, đồng bộ
 - `content.js` — từ vựng Nhập môn & ngữ pháp
-- `grammar-extra.js` — ngữ pháp bổ sung
+- `grammar-extra.js`, `grammar-n3.js`, `grammar-n2.js`, `grammar-n1.js` — ngữ pháp bổ sung theo cấp
 - `vocab.js` — từ vựng JLPT N5–N1
 - `kanji.js` — kanji N5–N1 (Hán Việt, On, Kun) — giấy phép CC BY-SA 4.0
 - `reading.js` — bài đọc & bài nghe luyện tập
@@ -82,7 +82,7 @@ Khi chưa cấu hình, trang chạy chế độ khách, tiến độ lưu trong 
 
 ## Giới hạn hiện tại (nói rõ để bạn biết)
 - Toàn bộ ~8.100 từ vựng N5–N1 đã có nghĩa tiếng Việt (ngắn gọn, chọn nghĩa phổ biến nhất; tra thêm nghĩa khác bằng nút Mazii/Jisho). Nghĩa kanji ngoài bộ N5/N4 biên soạn sẵn đang là tiếng Anh (nhãn EN); âm Hán Việt đã đầy đủ.
-- Ngữ pháp N3–N1 đang được bổ sung. JLPT không công bố danh sách từ vựng/ngữ pháp chính thức; phân cấp ở đây mang tính tham khảo.
+- JLPT không công bố danh sách từ vựng/ngữ pháp chính thức; phân cấp ở đây mang tính tham khảo.
 - Phần nghe dùng giọng đọc máy (text-to-speech) của thiết bị, không phải ghi âm người bản xứ; chất lượng phụ thuộc thiết bị/trình duyệt.
 - Phân tích văn bản dựa trên kho từ của trang và nhận diện động từ/tính từ chia ở mức cơ bản; từ không có trong kho được dẫn link sang từ điển trực tuyến.
 - Tỷ lệ đúng trong thi thử chỉ để tham khảo, không quy đổi được sang điểm chính thức của JLPT.
