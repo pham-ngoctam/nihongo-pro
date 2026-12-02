@@ -72,6 +72,14 @@ const JMD = {
     if (!JMD.buckets.has(n)) JMD.buckets.set(n, fetch(`${JMD.base}b${String(n).padStart(3, "0")}.json`).then((r) => r.json()));
     return JMD.buckets.get(n);
   },
+  vi: new Map(),
+  viShard(id) { let h = 2166136261; for (const ch of id) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h % (JMD.index.vi || 1); },
+  async loadVi(list) {
+    if (!JMD.index.vi) return;
+    const ns = [...new Set(list.map((e) => JMD.viShard(e[0])))].filter((n) => !JMD.vi.has(n));
+    await Promise.all(ns.map((n) => { const p = fetch(`${JMD.base}vi/v${String(n).padStart(2, "0")}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})); JMD.vi.set(n, p); return p.then((o) => JMD.vi.set(n, o)); }));
+  },
+  viOf(e) { if (!JMD.index || !JMD.index.vi) return ""; const o = JMD.vi.get(JMD.viShard(e[0])); return (o && !o.then && o[e[0]]) || ""; },
   async search(q, limit = 40) {
     await JMD.init(); const qn = kataToHira(q); if (!qn) return { list: [], short: false };
     const key = JMD.leafKey(qn); const obj = await JMD.bucket(JMD.hash(key)); const rows = obj[key] || [];
@@ -97,16 +105,16 @@ const POS_VI = { n: "danh từ", "adj-i": "tính từ -i", "adj-na": "tính từ
 const posVi = (p) => [...new Set(p.split(",").map((x) => POS_VI[x] || POS_VI[x.replace(/[a-z]+$/, "")] || POS_VI[x.split("-")[0]] || "").filter(Boolean))].join(", ");
 function jmdRow(e, i) {
   const forms = e[1] ? e[1].split("|") : [], reads = e[2].split("|"); const main = forms[0] || reads[0];
-  const loc = jmdLocal(e);
+  const loc = jmdLocal(e), vi = loc ? "" : JMD.viOf(e);
   const senses = e[3].map(([p, g], k) => `<li><span class="pos">${esc(posVi(p) || p)}</span> ${esc(g)}</li>`).join("");
   return `<article class="jmd-entry">
     <div class="jmd-head"><span class="jmd-word jp">${esc(main)}</span>${forms.length ? `<span class="jmd-read">${esc(reads.join("、"))}</span>` : ""}
       ${e[4] ? '<span class="badge">thông dụng</span>' : ""}${loc ? `<span class="badge">${loc.lv === "START" ? "入門" : loc.lv}</span>` : ""}
       <span class="jmd-act">${speakBtn(reads[0])}</span></div>
     ${forms.length > 1 ? `<div class="tiny muted">Cách viết khác: ${esc(forms.slice(1).join("、"))}</div>` : ""}
-    ${loc ? `<div class="jmd-vi"><b>Nghĩa:</b> ${meanHTML(loc.m)}</div>` : ""}
-    <details ${loc ? "" : "open"}><summary class="tiny">${loc ? "Nghĩa tiếng Anh (JMdict)" : "Nghĩa (tiếng Anh, JMdict)"}</summary><ol class="jmd-senses">${senses}</ol></details>
-    ${loc ? "" : `<button class="chip" data-mt-en="${i}">🌐 Dịch nghĩa sang tiếng Việt</button><div class="mt-box" hidden></div>`}
+    ${loc ? `<div class="jmd-vi"><b>Nghĩa:</b> ${meanHTML(loc.m)}</div>` : vi ? `<div class="jmd-vi"><b>Nghĩa:</b> ${esc(vi)}</div>` : ""}
+    <details ${loc || vi ? "" : "open"}><summary class="tiny">${loc || vi ? "Nghĩa tiếng Anh (JMdict)" : "Nghĩa (tiếng Anh, JMdict)"}</summary><ol class="jmd-senses">${senses}</ol></details>
+    ${loc || vi ? "" : `<button class="chip" data-mt-en="${i}">🌐 Dịch nghĩa sang tiếng Việt</button><div class="mt-box" hidden></div>`}
   </article>`;
 }
 let jmdToken = 0, jmdLast = [];
@@ -117,9 +125,9 @@ async function jmdSearchInto(q) {
   if (!qq || !/[぀-ヿ㐀-鿿豈-﫿々]/.test(qq)) { box.innerHTML = ""; return; }
   const tok = ++jmdToken; box.innerHTML = `<article class="content-card"><p class="muted">Đang tìm trong từ điển JMdict…</p></article>`;
   try {
-    const r = await JMD.search(qq); if (tok !== jmdToken) return; jmdLast = r.list;
+    const r = await JMD.search(qq); await JMD.loadVi(r.list); if (tok !== jmdToken) return; jmdLast = r.list;
     box.innerHTML = `<article class="content-card"><h2>Từ điển đầy đủ · JMdict (${r.list.length}${r.list.length >= 40 ? "+" : ""})</h2>
-      <p class="tiny muted">${JMD.index.count.toLocaleString("vi-VN")} mục từ. Từ có trong giáo trình JLPT của trang hiện nghĩa tiếng Việt; các từ khác hiện nghĩa tiếng Anh, bấm “Dịch nghĩa” để dịch máy sang tiếng Việt.${r.short ? ` Gõ thêm chữ để xem các từ bắt đầu bằng “${esc(qq)}”.` : ""}</p>
+      <p class="tiny muted">${JMD.index.count.toLocaleString("vi-VN")} mục từ. Đã có nghĩa tiếng Việt cho từ trong giáo trình JLPT và ${(JMD.index.viCount || 0).toLocaleString("vi-VN")} từ thông dụng khác (đang bổ sung dần); từ chưa có hiện nghĩa tiếng Anh, bấm “Dịch nghĩa” để dịch máy.${r.short ? ` Gõ thêm chữ để xem các từ bắt đầu bằng “${esc(qq)}”.` : ""}</p>
       ${r.list.length ? r.list.map(jmdRow).join("") : `<p class="muted">Không có mục nào bắt đầu bằng “${esc(qq)}”.</p>`}</article>`;
   } catch (e) { if (tok === jmdToken) box.innerHTML = `<article class="content-card"><p class="muted">Không tải được dữ liệu từ điển (${esc(e.message)}). Kiểm tra kết nối mạng.</p></article>`; }
 }
