@@ -7,6 +7,9 @@ const C = window.NP_CONTENT, K = window.NP_KANJI, R = window.NP_READING, E = win
 const CFG = window.NP_CONFIG || {};
 const LEVELS = ["START", "N5", "N4", "N3", "N2", "N1"];
 const JLPT = ["N5", "N4", "N3", "N2", "N1"];
+// kanji bổ sung (Jōyō/Jinmeiyō ngoài danh sách JLPT): nhóm "JY"
+(window.NP_KANJI_EXTRA || []).forEach(([k, hv, on, kun, vi, ex, en, g]) => { (K[g] = K[g] || []).push([k, hv, on, kun, vi, ex, en]); });
+const KANJI_GROUPS = [...JLPT, ...(K.JY ? ["JY"] : [])];
 const LEVEL_INFO = {
   START: { name: "Nhập môn", sub: "Từ số 0", desc: "Hiragana, Katakana, chào hỏi, số đếm và mẫu câu đầu tiên." },
   N5: { name: "JLPT N5", sub: "Sơ cấp 1", desc: "Ngữ pháp và từ vựng nền tảng cho giao tiếp đời sống." },
@@ -267,7 +270,7 @@ const KANA = (() => {
 /* ---------- trạng thái giao diện ---------- */
 const ui = { kanaType: "hiragana", showRoma: true, level: store.get("nihongoPro.level", "N5"), furigana: true, translate: false };
 function setLevel(lv) { ui.level = lv; store.set("nihongoPro.level", lv); }
-const levelChips = (attr, active, list = LEVELS) => `<div class="toolbar" role="tablist">${list.map((l) => `<button class="chip ${l === active ? "active" : ""}" ${attr}="${l}">${l === "START" ? "Nhập môn" : l}</button>`).join("")}</div>`;
+const levelChips = (attr, active, list = LEVELS) => `<div class="toolbar" role="tablist">${list.map((l) => `<button class="chip ${l === active ? "active" : ""}" ${attr}="${l}">${l === "START" ? "Nhập môn" : l === "JY" ? "Thường dụng khác" : l}</button>`).join("")}</div>`;
 const pageHead = (eyebrow, title, lead) => `<span class="eyebrow">${eyebrow}</span><h1 class="page-title">${title}</h1>${lead ? `<p class="page-lead">${lead}</p>` : ""}`;
 const speakBtn = (text) => `<button class="icon-btn sm" data-say="${esc(text)}" aria-label="Nghe">🔊</button>`;
 function main(html) { const m = $("#main"); m.innerHTML = html + `<footer>© Nihongo Pro · Giải thích bằng tiếng Việt · Không liên kết với JLPT/JEES/Japan Foundation<br>Dữ liệu: danh sách JLPT của Jonathan Waller (CC BY), JMdict & KANJIDIC2 © EDRDG (CC BY-SA 4.0)</footer>`; m.focus({ preventScroll: true }); window.scrollTo(0, 0); }
@@ -474,12 +477,12 @@ views.vocab = (lv) => {
 /* Kanji */
 function kanjiTile(k) { return `<button class="kanji-tile" data-kanji="${esc(k.k)}" data-hv="${esc(fold(k.hv))}"><b>${esc(k.k)}</b><span>${esc(k.hv)}</span><small>${k.vi ? "" : '<i class="en-tag">EN</i> '}${esc(k.m)}</small></button>`; }
 views.kanji = (lv) => {
-  lv = JLPT.includes(lv) ? lv : (JLPT.includes(ui.level) ? ui.level : "N5");
+  lv = KANJI_GROUPS.includes(lv) ? lv : (JLPT.includes(ui.level) ? ui.level : "N5");
   const list = K[lv] || [];
   const body = `<input class="filter-input" id="kFilter" type="search" placeholder="Lọc theo chữ, Hán Việt hoặc nghĩa… (vd: HỌC, 学, study)">
   <div class="kanji-grid" id="kGrid">${list.map((x) => kanjiTile(KANJI_MAP[x[0]])).join("")}</div>`;
-  main(`${pageHead("KANJI", "Kho Kanji", "Bấm vào chữ để xem âm Hán Việt, âm On (音読み), âm Kun (訓読み), nghĩa và từ ví dụ.")}${levelChips("data-kanjilv", lv, JLPT)}
-  <article class="content-card"><p class="muted">${lv}: <b>${list.length}</b> chữ (xếp theo mức độ thông dụng). Âm Hán Việt, On, Kun từ KANJIDIC2.</p>${body}</article><div class="inline-actions"><a class="primary-btn" href="#/quiz/${lv}/kanji">Luyện Hán Việt ${lv}</a></div>`);
+  main(`${pageHead("KANJI", "Kho Kanji", "Bấm vào chữ để xem âm Hán Việt, âm On (音読み), âm Kun (訓読み), nghĩa và từ ví dụ.")}${levelChips("data-kanjilv", lv, KANJI_GROUPS)}
+  <article class="content-card"><p class="muted">${lv === "JY" ? "Kanji thường dụng (Jōyō) và chữ dùng cho tên người (Jinmeiyō) ngoài danh sách JLPT, kể cả dạng chữ cũ" : lv}: <b>${list.length}</b> chữ (xếp theo mức độ thông dụng). Âm Hán Việt, On, Kun từ KANJIDIC2.</p>${body}</article><div class="inline-actions"><a class="primary-btn" href="#/quiz/${lv}/kanji">Luyện Hán Việt ${lv}</a></div>`);
   $("#kFilter").addEventListener("input", (e) => {
     const q = fold(e.target.value.trim()), tiles = $$("#kGrid .kanji-tile");
     const exact = q && tiles.some((el) => el.dataset.hv.split("/").includes(q));
@@ -489,7 +492,7 @@ views.kanji = (lv) => {
 function showKanji(ch) {
   const k = KANJI_MAP[ch]; if (!k) return;
   const words = DICT.filter((d) => d.w.includes(ch)).slice(0, 12);
-  openModal(`<div class="kanji-detail"><div class="kanji-big">${esc(k.k)}</div><div><h2>${esc(k.hv)}</h2><p>${k.vi ? "" : '<span class="en-tag">EN</span> '}${esc(k.m)}</p><span class="badge">${k.lv}</span></div></div>
+  openModal(`<div class="kanji-detail"><div class="kanji-big">${esc(k.k)}</div><div><h2>${esc(k.hv)}</h2><p>${k.vi ? "" : '<span class="en-tag">EN</span> '}${esc(k.m)}</p><span class="badge">${k.lv === "JY" ? "Ngoài JLPT" : k.lv}</span></div></div>
   <p><span class="tag">On</span> ${esc(k.on || "—")}　<span class="tag">Kun</span> ${esc(k.kun || "—")}</p>${k.ex ? `<p><span class="tag">Ví dụ</span> <span class="jp-inline">${esc(k.ex)}</span> ${speakBtn(k.ex.replace(/（.*）/, ""))}</p>` : ""}
   ${words.length ? `<h3>Từ có chứa ${esc(ch)}</h3><ul class="plain-list">${words.map((d) => `<li><b class="jp-inline">${esc(d.w)}</b> ${esc(d.r)} — ${meanHTML(d.m)}</li>`).join("")}</ul>` : ""}
   <a class="text-btn" target="_blank" rel="noopener" href="https://mazii.net/vi-VN/search/kanji/javi/${encodeURIComponent(ch)}">Xem thứ tự nét & chi tiết trên Mazii ↗</a>`);
@@ -1111,7 +1114,7 @@ document.addEventListener("click", (e) => {
   if (ds.toggleRoma !== undefined) { ui.showRoma = !ui.showRoma; views.kana(); return; }
   if (ds.path) return go("#/path/" + ds.path);
   if (ds.vocab) return go("#/vocab/" + ds.vocab);
-  if (ds.kanjilv) { setLevel(ds.kanjilv); return go("#/kanji/" + ds.kanjilv); }
+  if (ds.kanjilv) { if (JLPT.includes(ds.kanjilv)) setLevel(ds.kanjilv); return go("#/kanji/" + ds.kanjilv); }
   if (ds.grammar) return go("#/grammar/" + ds.grammar);
   if (ds.reading) return go("#/reading/" + ds.reading);
   if (ds.listening) return go("#/listening/" + ds.listening);
