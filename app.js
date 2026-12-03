@@ -445,8 +445,12 @@ function externalLinks(q) {
 views.text = () => {
   const SAMPLE = "最近、駅の近くに新しい図書館ができました。静かな場所で勉強できるので、学生だけでなく会社員もよく利用しています。";
   let saved = store.get("nihongoPro.text", ""); if (saved === SAMPLE) saved = ""; // trước đây đoạn mẫu được lưu như văn bản của người dùng
-  main(`${pageHead("TEXT READER", "Phân tích văn bản", "Dán một đoạn tiếng Nhật: trang sẽ nhận diện từ có trong kho, thêm furigana, liệt kê nghĩa tiếng Việt và âm Hán Việt cho kanji. Bấm vào từ để xem chi tiết.")}
-  <article class="content-card"><textarea id="textIn" rows="6" placeholder="Dán văn bản tiếng Nhật vào đây…">${esc(saved)}</textarea>
+  main(`${pageHead("TEXT READER", "Phân tích văn bản", "Dán một đoạn tiếng Nhật hoặc chụp/chọn ảnh có chữ Nhật: trang sẽ nhận diện từ có trong kho, thêm furigana, liệt kê nghĩa tiếng Việt và âm Hán Việt cho kanji. Bấm vào từ để xem chi tiết.")}
+  <article class="content-card"><div class="ocr-bar"><label class="secondary-btn ocr-pick">📷 Chụp / chọn ảnh<input type="file" id="ocrFile" accept="image/*" hidden></label>
+  <select id="ocrDir" aria-label="Hướng chữ trong ảnh"><option value="h">Chữ ngang（横書き）</option><option value="v">Chữ dọc（縦書き）</option></select>
+  <span class="tiny muted">hoặc dán ảnh (Ctrl+V) vào ô bên dưới</span></div>
+  <div id="ocrStatus" class="ocr-status" hidden></div>
+  <textarea id="textIn" rows="6" placeholder="Dán văn bản tiếng Nhật vào đây…">${esc(saved)}</textarea>
   <div class="inline-actions left"><button class="primary-btn" id="textGo">Phân tích</button><button class="secondary-btn" id="textSay">🔊 Đọc to</button><button class="secondary-btn" id="textMT">🌐 Dịch sang tiếng Việt</button><button class="secondary-btn" data-stop>⏹ Dừng</button><button class="secondary-btn" id="textSample">📝 Văn bản mẫu</button><button class="secondary-btn" id="textClear">✕ Xóa</button><label class="switch"><input type="checkbox" id="textFuri" ${ui.furigana ? "checked" : ""}> Furigana</label></div></article>
   <div id="textOut"></div>`);
   const run = () => {
@@ -466,6 +470,27 @@ views.text = () => {
   $("#textFuri").onchange = (e) => { ui.furigana = e.target.checked; $(".reader")?.classList.toggle("no-furi", !ui.furigana); };
   $("#textSample").onclick = () => { $("#textIn").value = SAMPLE; run(); };
   $("#textClear").onclick = () => { $("#textIn").value = ""; run(); $("#textIn").focus(); };
+  $("#ocrDir").value = store.get("nihongoPro.ocrDir", "h");
+  $("#ocrDir").onchange = (e) => store.set("nihongoPro.ocrDir", e.target.value);
+  let ocrBusy = false;
+  const doOCR = async (file) => {
+    if (!file || ocrBusy) return; ocrBusy = true;
+    const st = $("#ocrStatus"), thumb = URL.createObjectURL(file);
+    const show = (msg, pct) => { st.hidden = false; st.innerHTML = `<img src="${thumb}" alt=""><div>${esc(msg)}${pct != null ? `<div class="ocr-prog"><i style="width:${Math.round(pct * 100)}%"></i></div>` : ""}</div>`; };
+    show("Đang tải bộ nhận diện… (lần đầu mất vài giây)", 0);
+    try {
+      if (!window.npOCR) throw new Error("Chưa tải được ocr.js");
+      const r = await window.npOCR(file, $("#ocrDir").value === "v", (m, p) => show(m, p));
+      if (!r.text) { show("Không tìm thấy chữ tiếng Nhật trong ảnh. Thử ảnh rõ hơn, cắt sát đoạn chữ, hoặc đổi hướng chữ ngang/dọc."); return; }
+      $("#textIn").value = r.text; run();
+      show(`Đã nhận diện xong (độ tin cậy ~${r.confidence}%). Hãy soát lại chữ trong ô — có thể sửa trực tiếp rồi bấm Phân tích, hoặc bấm 🌐 Dịch sang tiếng Việt.`);
+    } catch (e) { show("Lỗi: " + (e.message || e) + ". Cần kết nối mạng ở lần dùng đầu tiên."); }
+    finally { ocrBusy = false; $("#ocrFile").value = ""; }
+  };
+  $("#ocrFile").onchange = (e) => doOCR(e.target.files[0]);
+  $("#textIn").addEventListener("paste", (e) => { const it = [...(e.clipboardData?.items || [])].find((x) => x.type.startsWith("image/")); if (it) { e.preventDefault(); doOCR(it.getAsFile()); } });
+  $("#textIn").addEventListener("dragover", (e) => e.preventDefault());
+  $("#textIn").addEventListener("drop", (e) => { const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); doOCR(f); } });
   if (saved) run();
 };
 

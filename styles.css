@@ -366,3 +366,11 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;b
 .g-other,.g-lesson{border:1px dashed var(--line);border-radius:12px;padding:6px 12px;margin:10px 0}
 .g-other>summary,.g-lesson>summary{cursor:pointer;padding:6px 0;color:var(--muted);line-height:1.5}
 .g-lesson>summary b{color:var(--green);margin-right:6px}
+.ocr-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.ocr-pick{cursor:pointer}
+.ocr-bar select{width:auto;flex:none;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}
+.ocr-status{display:flex;gap:12px;align-items:center;border:1px dashed var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+.ocr-status img{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
+.ocr-status>div{flex:1;min-width:0}
+.ocr-prog{height:6px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}
+.ocr-prog i{display:block;height:100%;background:var(--green);transition:width .2s}
