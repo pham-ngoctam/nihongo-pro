@@ -382,10 +382,15 @@ function vocabRow(w) {
   const id = w[0] + "|" + w[1], known = P.known.includes(id);
   return `<tr><td class="jp-cell">${esc(w[0])}</td><td>${esc(w[1])}</td><td>${meanHTML(w[2])}</td><td class="nowrap">${speakBtn(w[0])}<button class="icon-btn sm ${known ? "on" : ""}" data-known="${esc(id)}" aria-label="Đánh dấu đã thuộc" title="Đã thuộc">${known ? "✓" : "☆"}</button></td></tr>`;
 }
+/* Nhóm ngữ pháp (grammar-groups.js): "CẤP:mẫu" → mẫu; mẫu → nhóm */
+const GG = window.NP_GRAMMAR_GROUPS || [], MINNA = window.NP_MINNA || [];
+const GKEY = {}; LEVELS.forEach((l) => (C.grammar[l] || []).forEach((g) => { GKEY[l + ":" + g[0]] = g; }));
+const GOF = {}; GG.forEach((gr, gi) => gr.m.forEach((k) => { const i = k.indexOf(":"), p = k.slice(i + 1); if (!GOF[p]) GOF[p] = { gi, lv: k.slice(0, i) }; }));
+const lvName = (l) => l === "START" ? "Nhập môn" : l;
 function grammarCard(g, open) {
-  const [p, m, f, n, ex] = g;
+  const [p, m, f, n, ex] = g; const go_ = GOF[p];
   return `<details class="grammar-card" ${open ? "open" : ""}><summary><b class="jp">${esc(p)}</b><span>${esc(m)}</span></summary>
-  <div class="g-body"><p><span class="tag">Cách chia</span> <span class="jp-inline">${esc(f)}</span></p><p><span class="tag">Ghi chú</span> ${esc(n)}</p>
+  <div class="g-body"><p><span class="tag">Cách chia</span> <span class="jp-inline">${esc(f)}</span></p><p><span class="tag">Ghi chú</span> ${esc(n)}</p>${go_ ? `<p><span class="tag">Nhóm</span> <a href="#/grammar/${go_.lv}/nhom/${go_.gi}">${esc(GG[go_.gi].t)}</a></p>` : ""}
   <ul class="examples">${ex.map(([j, v]) => `<li><div class="jp-inline">${furiganaHTML(j)} ${speakBtn(j)}</div><small>${esc(v)}</small></li>`).join("")}</ul></div></details>`;
 }
 
@@ -507,13 +512,43 @@ function showWord(id) {
 }
 
 /* Ngữ pháp */
-views.grammar = (lv) => {
+views.grammar = (lv, mode, gi) => {
   lv = LEVELS.includes(lv) ? lv : ui.level; setLevel(lv);
+  const MODES = { ds: "Danh sách", nhom: "Theo nhóm", minna: "Theo bài Minna no Nihongo" };
+  if (MODES[mode]) store.set("nihongoPro.gmode", mode); else mode = store.get("nihongoPro.gmode", "ds");
+  if (!MODES[mode]) mode = "ds";
+  const tabs = `<div class="toolbar g-modes" role="tablist">${Object.entries(MODES).map(([k, v]) => `<a class="chip ${k === mode ? "active" : ""}" href="#/grammar/${lv}/${k}">${v}</a>`).join("")}</div>`;
+  const card = (k, badge) => { const g = GKEY[k]; return g ? `${badge ? `<div class="badge-line"><span class="badge">${lvName(k.split(":")[0])}</span></div>` : ""}${grammarCard(g, false)}` : ""; };
+  const pat = (k) => k.slice(k.indexOf(":") + 1);
+  let body;
+  if (mode === "nhom") {
+    const groups = GG.map((gr, i) => ({ gr, i })).filter(({ gr }) => gr.m.some((k) => k.startsWith(lv + ":")));
+    const ord = (k) => LEVELS.indexOf(k.split(":")[0]);
+    body = `<p class="muted">${lvName(lv)} có ${C.grammar[lv].length} mẫu, xếp thành ${groups.length} nhóm theo gốc chung (わけ, ところ, もの…) hoặc nghĩa gần nhau. Mỗi nhóm có phần <b>Phân biệt</b>; các mẫu cùng nhóm ở cấp khác nằm trong mục thu gọn cuối nhóm.</p>
+    <nav class="g-index">${groups.map(({ gr, i }) => `<a class="chip" href="#/grammar/${lv}/nhom/${i}">${esc(gr.t)}</a>`).join("")}</nav>
+    <div id="gList">${groups.map(({ gr, i }) => {
+      const here = gr.m.filter((k) => k.startsWith(lv + ":")), other = gr.m.filter((k) => !k.startsWith(lv + ":")).sort((a, b) => ord(a) - ord(b));
+      return `<section class="g-group" id="gg-${i}"><h2>${esc(gr.t)} <small class="muted">· ${here.length} mẫu ${lvName(lv)}</small></h2><p class="muted">${esc(gr.s)}</p>
+      <div class="g-diff"><span class="tag">Phân biệt</span> ${esc(gr.d)}</div>${here.map((k) => card(k)).join("")}
+      ${other.length ? `<details class="g-other"><summary>Cùng nhóm ở cấp khác (${other.length}): ${other.map((k) => esc(lvName(k.split(":")[0]) + " " + pat(k))).join(" · ")}</summary>${other.map((k) => card(k, true)).join("")}</details>` : ""}</section>`;
+    }).join("")}</div>`;
+  } else if (mode === "minna") {
+    const part = (a, b, name) => `<h2>${name}</h2>${MINNA.filter(([n]) => n >= a && n <= b).map(([n, ks]) => `<details class="g-lesson"><summary><b>Bài ${n}</b> <span>${ks.map((k) => esc(pat(k))).join(" ／ ")}</span></summary>${ks.map((k) => card(k, true)).join("")}</details>`).join("")}`;
+    body = `<p class="muted">Sắp xếp các mẫu ngữ pháp Nhập môn – N4 của trang theo thứ tự bài trong giáo trình <i>Minna no Nihongo</i> (初級Ⅰ bài 1–25, 初級Ⅱ bài 26–50) để học song song với sách. Chỉ đối chiếu số bài; giải thích và ví dụ là nội dung riêng của Nihongo Pro. Cách chia bài có thể lệch đôi chút so với bản sách bạn dùng.</p>
+    <div id="gList">${part(1, 25, "初級Ⅰ · Bài 1–25")}${part(26, 50, "初級Ⅱ · Bài 26–50")}</div>`;
+  } else body = `<div id="gList">${C.grammar[lv].map((g) => grammarCard(g, false)).join("")}</div>`;
   main(`${pageHead("GRAMMAR", "Ngữ pháp", "Mỗi mẫu có nghĩa, cách chia, lưu ý sắc thái và ví dụ (bấm 🔊 để nghe). Bấm vào tiêu đề để mở/đóng.")}
-  ${levelChips("data-grammar", lv)}<input class="filter-input" id="gFilter" type="search" placeholder="Lọc mẫu ngữ pháp… (vd: ように, nếu, mặc dù)">
-  <div id="gList">${C.grammar[lv].map((g) => grammarCard(g, false)).join("")}</div>
-  <div class="inline-actions"><a class="primary-btn" href="#/quiz/${lv}/grammar">Luyện tập ngữ pháp ${lv === "START" ? "Nhập môn" : lv}</a></div>`);
-  $("#gFilter").addEventListener("input", (e) => { const q = fold(e.target.value); $$("#gList .grammar-card").forEach((el) => { el.hidden = q && !fold(el.textContent).includes(q); }); });
+  ${tabs}${mode === "minna" ? "" : levelChips("data-grammar", lv)}<input class="filter-input" id="gFilter" type="search" placeholder="Lọc mẫu ngữ pháp… (vd: ように, nếu, mặc dù)">
+  ${body}
+  ${mode === "minna" ? "" : `<div class="inline-actions"><a class="primary-btn" href="#/quiz/${lv}/grammar">Luyện tập ngữ pháp ${lvName(lv)}</a></div>`}`);
+  $("#gFilter").addEventListener("input", (e) => {
+    const q = fold(e.target.value);
+    $$("#gList .grammar-card").forEach((el) => { el.hidden = q && !fold(el.textContent).includes(q); });
+    $$("#gList .g-other, #gList .g-lesson").forEach((d) => { if (q && $$(".grammar-card", d).some((c) => !c.hidden)) d.open = true; });
+    $$("#gList .g-group").forEach((sec) => { sec.hidden = q && !fold($("h2", sec).textContent).includes(q) && !$$(".grammar-card", sec).some((c) => !c.hidden); });
+    $$("#gList .g-lesson").forEach((d) => { d.hidden = q && !$$(".grammar-card", d).some((c) => !c.hidden); });
+  });
+  if (mode === "nhom" && gi !== undefined) { const t = document.getElementById("gg-" + gi); if (t) setTimeout(() => t.scrollIntoView({ block: "start" }), 30); }
 };
 
 /* Đọc hiểu */
