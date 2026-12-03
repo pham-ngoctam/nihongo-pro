@@ -443,13 +443,15 @@ function externalLinks(q) {
 
 /* Phân tích văn bản */
 views.text = () => {
-  const saved = store.get("nihongoPro.text", "最近、駅の近くに新しい図書館ができました。静かな場所で勉強できるので、学生だけでなく会社員もよく利用しています。");
+  const SAMPLE = "最近、駅の近くに新しい図書館ができました。静かな場所で勉強できるので、学生だけでなく会社員もよく利用しています。";
+  let saved = store.get("nihongoPro.text", ""); if (saved === SAMPLE) saved = ""; // trước đây đoạn mẫu được lưu như văn bản của người dùng
   main(`${pageHead("TEXT READER", "Phân tích văn bản", "Dán một đoạn tiếng Nhật: trang sẽ nhận diện từ có trong kho, thêm furigana, liệt kê nghĩa tiếng Việt và âm Hán Việt cho kanji. Bấm vào từ để xem chi tiết.")}
   <article class="content-card"><textarea id="textIn" rows="6" placeholder="Dán văn bản tiếng Nhật vào đây…">${esc(saved)}</textarea>
-  <div class="inline-actions left"><button class="primary-btn" id="textGo">Phân tích</button><button class="secondary-btn" id="textSay">🔊 Đọc to</button><button class="secondary-btn" id="textMT">🌐 Dịch sang tiếng Việt</button><button class="secondary-btn" data-stop>⏹ Dừng</button><label class="switch"><input type="checkbox" id="textFuri" ${ui.furigana ? "checked" : ""}> Furigana</label></div></article>
+  <div class="inline-actions left"><button class="primary-btn" id="textGo">Phân tích</button><button class="secondary-btn" id="textSay">🔊 Đọc to</button><button class="secondary-btn" id="textMT">🌐 Dịch sang tiếng Việt</button><button class="secondary-btn" data-stop>⏹ Dừng</button><button class="secondary-btn" id="textSample">📝 Văn bản mẫu</button><button class="secondary-btn" id="textClear">✕ Xóa</button><label class="switch"><input type="checkbox" id="textFuri" ${ui.furigana ? "checked" : ""}> Furigana</label></div></article>
   <div id="textOut"></div>`);
   const run = () => {
-    const t = $("#textIn").value; store.set("nihongoPro.text", t);
+    const t = $("#textIn").value; store.set("nihongoPro.text", t === SAMPLE ? "" : t);
+    if (!t.trim()) { $("#textOut").innerHTML = ""; return; }
     const toks = analyze(t), words = []; const seen = new Set(); const kj = new Map();
     toks.forEach((tk) => { if (tk.t === "word" && !seen.has(tk.d.id)) { seen.add(tk.d.id); words.push(tk.d); } if (tk.t === "kanji") kj.set(tk.s, tk.k); });
     t.split("").forEach((ch) => { if (KANJI_MAP[ch]) kj.set(ch, KANJI_MAP[ch]); });
@@ -462,7 +464,9 @@ views.text = () => {
   };
   $("#textGo").onclick = run; $("#textMT").onclick = () => { let b = $("#textMTOut"); if (!b) { $("#textOut").insertAdjacentHTML("afterbegin", `<article class="content-card"><h2>Bản dịch tiếng Việt</h2><div id="textMTOut"></div>${window.mtNote || ""}</article>`); b = $("#textMTOut"); } window.mtInto(b, $("#textIn").value, "ja"); }; $("#textSay").onclick = () => { tts.stop(); tts.say($("#textIn").value); };
   $("#textFuri").onchange = (e) => { ui.furigana = e.target.checked; $(".reader")?.classList.toggle("no-furi", !ui.furigana); };
-  run();
+  $("#textSample").onclick = () => { $("#textIn").value = SAMPLE; run(); };
+  $("#textClear").onclick = () => { $("#textIn").value = ""; run(); $("#textIn").focus(); };
+  if (saved) run();
 };
 
 /* Từ vựng */
