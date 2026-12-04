@@ -286,22 +286,35 @@ const tts = {
     // chỉ có 1 giọng: hạ/nâng cao độ mạnh và đổi nhẹ tốc độ để nghe khác nhau rõ
     return { voice, pitch: g === "m" ? tts.mPitch : 1.6, rateMul: g === "m" ? 0.92 : 1.05 };
   },
+  // trình tự nghe kiểu đề thật: đọc câu hỏi trước → hội thoại → đọc lại câu hỏi
+  listenSeq(lines, q) {
+    lines = lines || []; q = String(q || "").trim();
+    if (!q || /^\{\d+\}$/.test(q)) return [...lines];
+    if (!lines.length) return [["ナ", q]];
+    const seq = [];
+    const first = lines[0], introQ = first && /^(ナ|アナ)$/.test(first[0]) && /か[。？?]?$/.test(String(first[1]).trim());
+    if (!introQ && !/^質問/.test(q)) seq.push(["ナ", q], ["_pause", 1500]);
+    seq.push(...lines, ["_pause", 700], ["ナ", q]);
+    return seq;
+  },
   dialogue(lines, done) {
     tts.stop();
     // tách từng câu thành đoạn: file giọng thật nếu có, không thì đọc bằng giọng máy
     const segs = [];
     lines.forEach(([who, text]) => {
+      if (who === "_pause") { segs.push({ pause: +text || 800 }); return; }
       const g = isMaleSpk(who) ? "m" : isFemaleSpk(who) ? "f" : "n";
       const nm = g === "n" && String(text).match(/^(\d)、([\s\S]+)$/);
       const parts = nm ? [nm[1] + "、", nm[2]] : [text];
       parts.forEach((t) => segs.push({ who, text: t, url: tts.natural ? clipURL(g, t) : null }));
     });
-    if (segs.some((x) => !x.url) && !tts.voice() && window.speechSynthesis) toast("Không tìm thấy giọng tiếng Nhật trên thiết bị — âm thanh có thể không chuẩn.");
+    if (segs.some((x) => !x.url && !x.pause) && !tts.voice() && window.speechSynthesis) toast("Không tìm thấy giọng tiếng Nhật trên thiết bị — âm thanh có thể không chuẩn.");
     const run = tts._run;
     const next = (i) => {
       if (run !== tts._run) return;
       if (i >= segs.length) { if (done) done(); return; }
       const sg = segs[i];
+      if (sg.pause) { setTimeout(() => next(i + 1), sg.pause); return; }
       if (sg.url) {
         const a = tts._a || (tts._a = new Audio());
         let moved = false;
@@ -741,7 +754,7 @@ function voiceTipCard() {
 views.listening = (lv) => {
   lv = LEVELS.includes(lv) ? lv : ui.level; setLevel(lv);
   const list = R.listening[lv] || [];
-  main(`${pageHead("LISTENING", "Nghe hiểu", "Bấm ▶ để nghe hội thoại (giọng đọc tiếng Nhật của trình duyệt), sau đó chọn đáp án. Kịch bản và bản dịch hiện sau khi trả lời.")}
+  main(`${pageHead("LISTENING", "Nghe hiểu", "Bấm ▶ để nghe: câu hỏi được đọc trước, sau đó là hội thoại, cuối cùng câu hỏi được đọc lại — giống đề thật. Chọn đáp án xong sẽ hiện kịch bản và bản dịch.")}
   ${levelChips("data-listening", lv)}
   <div class="toolbar"><span class="muted">Tốc độ đọc:</span>${[0.7, 0.9, 1.1].map((r) => `<button class="chip ${tts.rate === r ? "active" : ""}" data-rate="${r}">${r === 0.7 ? "Chậm" : r === 0.9 ? "Vừa" : "Nhanh"}</button>`).join("")}<button class="chip" data-voice-settings>🔊 Giọng nam/nữ</button></div>
   ${voiceTipCard()}
@@ -1322,7 +1335,7 @@ document.addEventListener("click", (e) => {
   if (ds.listening) return go("#/listening/" + ds.listening);
   if (ds.quizlv) { setLevel(ds.quizlv); return go("#/quiz/" + ds.quizlv); }
   if (ds.rate) { tts.rate = +ds.rate; store.set("nihongoPro.rate", tts.rate); $$("[data-rate]").forEach((b) => b.classList.toggle("active", +b.dataset.rate === tts.rate)); return; }
-  if (ds.play) { const [lv, i] = ds.play.split(":"); tts.dialogue(R.listening[lv][+i].lines); return; }
+  if (ds.play) { const [lv, i] = ds.play.split(":"); { const it = R.listening[lv][+i]; tts.dialogue(tts.listenSeq(it.lines, it.q)); } return; }
   if (ds.profileUse) { const p = PROFILES.find((x) => x.id === ds.profileUse); if (p) { if (p.pin) askPinThen(p); else switchProfile(p.id); } return; }
   if (ds.examlv) { setLevel(ds.examlv); views.exam(); return; }
   if (ds.examStart) { startExam(ds.examStart); return; }
@@ -1338,8 +1351,7 @@ document.addEventListener("click", (e) => {
       const q = RUN.sections[RUN.sec].qs[RUN.cur], key = RUN.sec + ":" + RUN.cur;
       if (RUN.oncePlay && RUN.played[key]) return;
       RUN.played[key] = true; saveRun(); t.disabled = RUN.oncePlay; t.textContent = "Đang phát…";
-      const seq = [...q.lines];
-      if (q.q && !q.audioChoices) seq.push(["ナ", q.q]);
+      const seq = q.audioChoices ? [...q.lines] : tts.listenSeq(q.lines, q.q);
       if (q.audioChoices) q.order.forEach((ci, n) => seq.push(["ナ", `${n + 1}、${q.c[ci]}`]));
       tts.dialogue(seq, () => { t.textContent = "Đã phát"; });
       return;

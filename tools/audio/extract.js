@@ -12,7 +12,7 @@ const seen=new Set();
 (function walk(o){ if(!o||typeof o!=='object'||seen.has(o))return; seen.add(o);
   if(Array.isArray(o.lines)&&(!o.lines.length||Array.isArray(o.lines[0]))){
     o.lines.forEach(([w,t])=>{spk[w]=(spk[w]||0)+1;add(g(w),t);});
-    if(typeof o.q==='string'&&o.q&&!o.audioChoices&&!o.audio)add('n',o.q);
+    if(typeof o.q==='string'&&o.q)add('n',o.q);
     if(Array.isArray(o.c))o.c.forEach(c=>typeof c==='string'&&add('n',c));
     if(Array.isArray(o.qs))o.qs.forEach(q=>{if(q&&typeof q.q==='string'&&q.q)add('n',q.q);if(q&&Array.isArray(q.c))q.c.forEach(c=>typeof c==='string'&&add('n',c));});
   }

@@ -41,7 +41,7 @@ function choicesHTML(it, ans, show, reveal) {
 }
 const scriptHTML = (it) => it.lines ? `<div class="script">${it.lines.map(([w, t]) => `<p><b>${esc(w === "ナ" ? "" : w + "：")}</b>${esc(t)}</p>`).join("")}</div>` : "";
 function playItem(it, btn, once) {
-  const seq = [...it.lines];
+  const seq = A.tts.listenSeq(it.lines, it.q);
   if (it.audio) it.order.forEach((ci, n) => seq.push(["ナ", `${n + 1}、${it.c[ci]}`]));
   if (btn) { btn.textContent = "Đang phát…"; btn.disabled = true; }
   tts.dialogue(seq, () => { if (btn) { btn.textContent = once ? "Đã phát" : "▶ Nghe lại"; btn.disabled = !!once; } });
