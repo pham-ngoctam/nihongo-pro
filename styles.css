@@ -323,7 +323,7 @@ select{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;b
 .jmd-entry:first-of-type{border-top:0}
 .jmd-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .jmd-word{font-size:22px;font-weight:700}
-.jmd-read{color:var(--muted)}
+.jmd-read{color:var(--muted);font-family:var(--jp);word-break:keep-all}
 .jmd-act{margin-left:auto}
 .jmd-vi{margin:6px 0}
 .jmd-senses{margin:6px 0 6px 20px;padding:0}
@@ -420,3 +420,11 @@ button.quick-card{text-align:left;font:inherit;cursor:pointer}
 @media (max-width:600px){.eju-bar{grid-template-columns:56px 1fr 56px}.eju-fillrow{gap:3px;flex-wrap:nowrap}.eju-fillrow b{width:16px}.eju-d{width:23px;height:32px;font-size:14px;border-radius:6px}}
 .eju-rubric select,#ejTheme,#ejTarget{width:auto;flex:none}
 .eju-rubric label>span{flex:1;min-width:200px}
+/* Ô cách đọc: font Nhật, không ngắt dòng giữa từ (chỉ xuống dòng ở khoảng trắng), mỗi cách đọc một dòng */
+.vocab-table .read-cell{font:400 16px/1.45 var(--jp);color:var(--ink);word-break:keep-all;overflow-wrap:normal;line-break:strict;min-width:6.5em}
+.read-cell .rd{display:block}
+.read-cell .rd+.rd{margin-top:2px;color:var(--muted);font-size:14px}
+@media (max-width:600px){.vocab-table .read-cell{font-size:15px;min-width:5.5em}.vocab-table td{padding:8px 6px}}
+.vocab-table .jp-cell .rd{display:block;white-space:nowrap}
+.vocab-table .jp-cell .rd+.rd{font-size:.8em;color:var(--muted);margin-top:2px}
+@media (max-width:600px){.vocab-table td:has(.en-tag),.vocab-table .read-cell+td{min-width:7.5em}}

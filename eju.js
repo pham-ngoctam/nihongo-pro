@@ -331,7 +331,7 @@ function pageTerms(key) {
   <div class="toolbar">${keys.map((k) => `<a class="chip ${k === key ? "active" : ""}" href="#/eju/terms/${k}">${esc(D.terms[k].name)}</a>`).join("")}</div>
   <article class="content-card"><div class="row-between"><b>${esc(T.name)} · ${T.list.length} từ</b><div class="inline-actions left"><a class="primary-btn" href="#/eju/termquiz/${key}/vi">Luyện: Nhật → Việt</a><a class="secondary-btn" href="#/eju/termquiz/${key}/jp">Việt → Nhật</a><a class="secondary-btn" href="#/eju/termquiz/${key}/read">Cách đọc</a></div></div>
   <input class="filter-input" id="tFilter" type="search" placeholder="Lọc… (kanji, cách đọc, nghĩa)">
-  <div class="table-wrap"><table class="vocab-table" id="tTable"><tbody>${T.list.map(([w, r, m]) => `<tr><td class="jp-cell">${esc(w)}</td><td>${esc(r)}</td><td>${esc(m)}</td><td>${A.speakBtn(w.replace(/（.*?）/g, ""))}</td></tr>`).join("")}</tbody></table></div></article>`);
+  <div class="table-wrap"><table class="vocab-table" id="tTable"><tbody>${T.list.map(([w, r, m]) => `<tr><td class="jp-cell">${esc(w)}</td><td class="read-cell"><span class="rd">${esc(r)}</span></td><td>${esc(m)}</td><td>${A.speakBtn(w.replace(/（.*?）/g, ""))}</td></tr>`).join("")}</tbody></table></div></article>`);
   $("#tFilter").addEventListener("input", (ev) => { const q = A.fold(ev.target.value.trim()); $$("#tTable tr").forEach((tr) => { tr.hidden = q && !A.fold(tr.textContent).includes(q); }); });
 }
 function termQuiz(key, mode) {
