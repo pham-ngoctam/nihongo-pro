@@ -981,10 +981,41 @@ function startExam(id) {
 }
 function fmtTime(ms) { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
 const qHTML = (s) => esc(s).replace(/\[\[(.+?)\]\]/g, "<u>$1</u>").replace(/★/g, '<span class="star">★</span>').replace(/＿＿/g, '<span class="blank">　　</span>').replace(/\{(\d+)\}/g, '<span class="blank-no">$1</span>').replace(/\n/g, "<br>");
+/* Furigana trong đề thi thử: START/N5/N4 → mọi chữ Hán; N3–N1 → chỉ từ khó hơn cấp đề (giống đề JLPT thật).
+   Dữ liệu tạo sẵn bằng tools/furigana (MeCab/UniDic) → furigana.js, tải khi cần. */
+const FURI_LV = { START: 6, N5: 5, N4: 4, N3: 3, N2: 2, N1: 1 };
+let furiOn = store.get("nihongoPro.examFuri", true);
+function loadFuri(cb) {
+  if (window.NP_FURI) return cb && cb();
+  (loadFuri.cbs = loadFuri.cbs || []).push(cb); if (loadFuri.busy) return; loadFuri.busy = true;
+  const el = document.createElement("script"), v = ($("script[src*='app.js']")?.src.split("v=")[1]) || "";
+  el.src = "furigana.js?v=" + v; el.onload = () => loadFuri.cbs.forEach((f) => f && f()); el.onerror = () => { loadFuri.busy = false; };
+  document.head.appendChild(el);
+}
+function furiMark(text, lv) {
+  const lvn = FURI_LV[lv]; if (!furiOn || !lvn || !text || !window.NP_FURI) return text;
+  const d = window.NP_FURI[cyrb53(text).toString(36)]; if (!d) return text;
+  let out = "", p = 0;
+  d.split(";").forEach((x) => { const [o, L, rd, l] = x.split(","), st = +o; if ((lvn < 4 && +l >= lvn) || st < p) return; out += text.slice(p, st) + "\u0001" + text.slice(st, st + +L) + "\u0002" + rd + "\u0003"; p = st + +L; });
+  return out + text.slice(p);
+}
+const rubyFix = (h) => h.replace(/\u0001([^\u0002]*)\u0002([^\u0003]*)\u0003/g, "<ruby>$1<rt>$2</rt></ruby>");
+const qF = (s, lv) => rubyFix(qHTML(furiMark(s, lv)));
+const eF = (s, lv) => rubyFix(esc(furiMark(s, lv)));
+const noChoiceFuri = (q) => /表記|語形成|漢字読み|書き/.test(q.type || ""); // lựa chọn chính là đáp án chữ Hán → không gắn cách đọc
+const furiBtn = () => `<button class="chip ${furiOn ? "active" : ""}" data-furi-toggle title="Hiện cách đọc trên chữ Hán">ふりがな ${furiOn ? "Bật" : "Tắt"}</button>`;
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-furi-toggle]")) return;
+  furiOn = !furiOn; store.set("nihongoPro.examFuri", furiOn);
+  if (location.hash === "#/exam/run" && RUN) examScreen(); else if (location.hash === "#/exam/result" && LAST_RESULT) examResult(...LAST_RESULT);
+});
+let LAST_RESULT = null;
 function examScreen() {
   if (!RUN) return views.exam();
+  if (!window.NP_FURI && FURI_LV[RUN.level]) loadFuri(() => { if (RUN && location.hash === "#/exam/run") examScreen(); });
   if (location.hash !== "#/exam/run") { history.replaceState(null, "", "#/exam/run"); }
   const S = RUN.sections[RUN.sec]; const q = S.qs[RUN.cur]; const ans = RUN.answers[RUN.sec][RUN.cur];
+  const LV = RUN.level, cF = noChoiceFuri(q) ? (x) => qHTML(x) : (x) => qF(x, LV);
   const prevQ = S.qs[RUN.cur - 1];
   const showInst = !prevQ || prevQ.inst !== q.inst || prevQ.type !== q.type;
   const showPassage = q.passage && (!prevQ || prevQ.passage !== q.passage);
@@ -996,20 +1027,20 @@ function examScreen() {
   const kana = RUN.level === "N5" || RUN.level === "N4", MON = kana ? "もんだい" : "問題", BAN = kana ? "ばん" : "番";
   const label = (x, k) => x.ban ? x.ban : x.listen ? `${k - S.qs.findIndex((y) => y.no === x.no) + 1}${BAN}` : `${k + 1}`;
   $("#main").innerHTML = `
-  <div class="exam-top"><div><b>${esc(RUN.title)}</b><small>${esc(S.name)} · Phần ${RUN.sec + 1}/${RUN.sections.length}</small></div><div class="timer" id="examTimer">⏱ ${fmtTime(RUN.endAt - Date.now())}</div></div>
+  <div class="exam-top"><div><b>${esc(RUN.title)}</b><small>${esc(S.name)} · Phần ${RUN.sec + 1}/${RUN.sections.length}</small></div>${FURI_LV[RUN.level] ? furiBtn() : ""}<div class="timer" id="examTimer">⏱ ${fmtTime(RUN.endAt - Date.now())}</div></div>
   <details class="marksheet" ${(ui.msOpen ?? innerWidth > 700) ? "open" : ""}><summary>解答用紙 · Bảng trả lời (${RUN.answers[RUN.sec].filter((x) => x !== null).length}/${S.qs.length})</summary>
   ${groups.map((g) => `<div class="ms-row"><span class="ms-no">${MON}${g.no}</span><div class="exam-nav">${g.items.map((k) => { const x = S.qs[k], a = RUN.answers[RUN.sec][k]; return `<button class="chip ${k === RUN.cur ? "current" : ""} ${a !== null ? "answered" : ""} ${RUN.flags[RUN.sec][k] ? "flagged" : ""}" data-exam-go="${k}" title="${esc(x.type)}">${label(x, k)}${a !== null ? `<i>${x.order.indexOf(a) + 1}</i>` : ""}</button>`; }).join("")}</div></div>`).join("")}</details>
   <article class="exam-question">
    <div class="mondai-head"><b>${MON}${q.no}</b><span class="badge">${esc(q.type)}</span></div>
-   ${q.inst ? `<p class="exam-inst ${isFirstOfMondai || (prevQ && prevQ.inst !== q.inst) ? "" : "repeat"}">${qHTML(q.inst)}</p>` : ""}
-   ${q.rei && isFirstOfMondai ? `<div class="rei"><b>（れい）</b>${qHTML(q.rei)}</div>` : ""}
-   ${q.passage ? `<div class="exam-passage ${showPassage ? "" : "repeat"}">${qHTML(q.passage)}</div>` : ""}
+   ${q.inst ? `<p class="exam-inst ${isFirstOfMondai || (prevQ && prevQ.inst !== q.inst) ? "" : "repeat"}">${qF(q.inst, LV)}</p>` : ""}
+   ${q.rei && isFirstOfMondai ? `<div class="rei"><b>（れい）</b>${qF(q.rei, LV)}</div>` : ""}
+   ${q.passage ? `<div class="exam-passage ${showPassage ? "" : "repeat"}">${qF(q.passage, LV)}</div>` : ""}
    <div class="q-number">${q.listen ? (q.ban || `${inMondai}${BAN}`) : `<span class="qn">${RUN.cur + 1}</span>`}</div>
    ${q.lines ? `<div class="listening-panel"><div class="inline-actions"><button class="primary-btn" data-exam-play ${RUN.oncePlay && played ? "disabled" : ""}>${played ? "Đã phát" : "▶ Phát âm thanh"}</button>${RUN.oncePlay ? "" : `<button class="secondary-btn" data-stop>⏹ Dừng</button>`}</div>
      <small class="muted">${RUN.oncePlay ? "Như thi thật: mỗi câu chỉ được nghe <b>một lần</b>." : "Có thể nghe lại."} ${q.audioChoices ? "Các lựa chọn chỉ được đọc, không in trên đề." : ""}</small>
      <button class="chip" data-voice-settings>🔊 Giọng nam/nữ</button> <label class="switch tiny"><input type="checkbox" data-exam-once ${RUN.oncePlay ? "checked" : ""}> Chế độ thi thật (nghe 1 lần)</label></div>` : ""}
-   ${q.audioChoices ? `<p class="exam-prompt muted">${q.q ? "（" + esc(q.listen ? "" : q.q) + "）" : ""}</p>` : (/^\{\d+\}$/.test(q.q) ? "" : `<p class="exam-prompt">${qHTML(q.q)}</p>`)}
-   <div class="exam-choices ${q.audioChoices ? "audio-only" : ""}">${q.order.map((ci, k) => `<button class="exam-choice ${ans === ci ? "selected" : ""}" data-exam-pick="${ci}"><span class="num">${k + 1}</span>${q.audioChoices ? "" : qHTML(q.c[ci])}</button>`).join("")}</div>
+   ${q.audioChoices ? `<p class="exam-prompt muted">${q.q ? "（" + esc(q.listen ? "" : q.q) + "）" : ""}</p>` : (/^\{\d+\}$/.test(q.q) ? "" : `<p class="exam-prompt">${qF(q.q, LV)}</p>`)}
+   <div class="exam-choices ${q.audioChoices ? "audio-only" : ""}">${q.order.map((ci, k) => `<button class="exam-choice ${ans === ci ? "selected" : ""}" data-exam-pick="${ci}"><span class="num">${k + 1}</span>${q.audioChoices ? "" : cF(q.c[ci])}</button>`).join("")}</div>
   </article>
   <div class="exam-actions">
    <button class="secondary-btn" data-exam-move="-1" ${RUN.cur === 0 ? "disabled" : ""}>← Câu trước</button>
@@ -1058,7 +1089,9 @@ function finishExam() {
   examResult(done, per, score, total);
 }
 function examResult(run, per, score, total) {
-  history.replaceState(null, "", "#/exam/result");
+  history.replaceState(null, "", "#/exam/result"); LAST_RESULT = [run, per, score, total];
+  const LV = run.level;
+  if (!window.NP_FURI && FURI_LV[LV]) loadFuri(() => { if (location.hash === "#/exam/result" && LAST_RESULT) examResult(...LAST_RESULT); });
   const pct = Math.round(score / Math.max(1, total) * 100);
   main(`${pageHead("RESULT", "Kết quả: " + esc(run.title), "")}
   ${run.scaled ? `<article class="study-card center score-report"><span class="eyebrow">得点区分別得点 · Điểm theo phần (quy đổi ước tính)</span>
@@ -1070,14 +1103,14 @@ function examResult(run, per, score, total) {
   <article class="study-card center"><div class="score-big">${score}/${total}</div><p><b>${pct}%</b> câu đúng · ${pct >= 70 ? "Rất tốt! 🎉" : pct >= 55 ? "Khá — tiếp tục ôn các phần còn yếu. 👍" : "Cần ôn thêm — xem kỹ giải thích bên dưới. 💪"}</p>
   <div class="per-section">${per.map((p) => `<div class="per-row"><span>${esc(p.name)}</span><div class="progress-track"><div class="progress-fill" style="width:${p.score / Math.max(1, p.total) * 100}%"></div></div><b>${p.score}/${p.total}</b></div>`).join("")}</div>
   <div class="inline-actions"><a class="primary-btn" href="#/exam">Về trang thi thử</a><button class="secondary-btn" data-exam-wrong>Chỉ hiện câu sai</button></div></article>
-  <h2>Xem lại & giải thích</h2>
+  <h2>Xem lại & giải thích</h2>${FURI_LV[LV] ? `<div class="toolbar">${furiBtn()}</div>` : ""}
   <div id="reviewList">${run.sections.map((s, si) => `<h3>${esc(s.name)}</h3>${s.qs.map((q, k) => {
     const a = run.answers[si][k], ok = a === q.a;
     return `<article class="exam-question review ${ok ? "ok" : "ng"}"><div class="exam-type"><b>${ok ? "✅" : "❌"} ${q.no ? `問題${q.no} · ` : ""}Câu ${k + 1}</b> <span class="badge">${esc(q.type)}</span></div>
-    ${q.passage && (k === 0 || s.qs[k - 1].passage !== q.passage) ? `<div class="exam-passage">${esc(q.passage)}</div>` : ""}
-    ${q.lines ? `<div class="script">${q.lines.map(([w, t]) => `<p><b>${esc(w === "ナ" ? "" : w + "：")}</b>${esc(t)}</p>`).join("")}</div>` : ""}
-    <p class="exam-prompt">${qHTML(q.q)}</p>
-    <ul class="review-choices">${q.order.map((ci, n) => `<li class="${ci === q.a ? "correct" : ci === a ? "wrong" : ""}">${n + 1}. ${qHTML(q.c[ci])}${ci === q.a ? " ✔" : ci === a ? " ✘ (bạn chọn)" : ""}</li>`).join("")}</ul>
+    ${q.passage && (k === 0 || s.qs[k - 1].passage !== q.passage) ? `<div class="exam-passage">${qF(q.passage, LV)}</div>` : ""}
+    ${q.lines ? `<div class="script">${q.lines.map(([w, t]) => `<p><b>${esc(w === "ナ" ? "" : w + "：")}</b>${eF(t, LV)}</p>`).join("")}</div>` : ""}
+    <p class="exam-prompt">${qF(q.q, LV)}</p>
+    <ul class="review-choices">${q.order.map((ci, n) => `<li class="${ci === q.a ? "correct" : ci === a ? "wrong" : ""}">${n + 1}. ${noChoiceFuri(q) ? qHTML(q.c[ci]) : qF(q.c[ci], LV)}${ci === q.a ? " ✔" : ci === a ? " ✘ (bạn chọn)" : ""}</li>`).join("")}</ul>
     ${a === null ? `<p class="muted">Bạn chưa trả lời câu này.</p>` : ""}${q.ex ? `<div class="explain">💡 ${esc(q.ex)}</div>` : ""}</article>`;
   }).join("")}`).join("")}</div>`);
 }
