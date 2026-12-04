@@ -257,7 +257,7 @@ const tts = {
     const best = js.slice().sort((a, b) => voiceScore(b) - voiceScore(a));
     const m = byName(tts.pref.m) || best.find((v) => MALE_RE.test(v.name + " " + v.voiceURI));
     const f = byName(tts.pref.f) || best.find((v) => FEMALE_RE.test(v.name + " " + v.voiceURI) && v !== m) || best.find((v) => v !== m);
-    const distinct = !!(m && f && m !== f);
+    const distinct = !!(m && f && m !== f && m.name !== f.name); // 2 bản cùng tên (Kyoko thường/Nâng cao) vẫn là 1 giọng nữ
     if (g === "m") return { voice: m || tts.voice(), distinct };
     return { voice: f || tts.voice(), distinct };
   },
