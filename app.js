@@ -778,24 +778,28 @@ function readingDetail(lv, i) {
   main(`<a class="text-btn" href="#/reading/${lv}">← Danh sách bài đọc</a>${pageHead(lv + " · ĐỌC HIỂU", esc(r.title), "")}
   <div class="toolbar"><label class="switch"><input type="checkbox" id="rFuri" ${ui.furigana ? "checked" : ""}> Furigana</label><label class="switch"><input type="checkbox" id="rVi" ${ui.translate ? "checked" : ""}> Bản dịch</label><button class="chip" id="rSay">🔊 Nghe bài đọc</button><button class="chip" data-stop>⏹</button></div>
   <article class="content-card"><div class="reader ${ui.furigana ? "" : "no-furi"}">${furiganaHTML(r.text).replace(/\n/g, "<br>")}</div><p class="translation" ${ui.translate ? "" : "hidden"}>${esc(r.vi)}</p></article>
-  <div id="rQuiz"></div>`);
-  $("#rFuri").onchange = (e) => { ui.furigana = e.target.checked; $(".reader").classList.toggle("no-furi", !ui.furigana); };
+  <div id="rQuiz" class="${ui.furigana ? "" : "no-furi"}"></div>`);
+  $("#rFuri").onchange = (e) => { ui.furigana = e.target.checked; $(".reader").classList.toggle("no-furi", !ui.furigana); $("#rQuiz").classList.toggle("no-furi", !ui.furigana); };
   $("#rVi").onchange = (e) => { ui.translate = e.target.checked; $(".translation").hidden = !ui.translate; };
   $("#rSay").onclick = () => { tts.stop(); tts.say(r.text); };
-  inlineQuestions($("#rQuiz"), r.qs, 3);
+  inlineQuestions($("#rQuiz"), r.qs, 3, null, lv);
 }
 // câu hỏi có nút kiểm tra từng câu
-function inlineQuestions(host, qs, xpEach, extra) {
+// lv: cấp độ để gắn furigana (START–N4: mọi chữ Hán; N3–N1: từ khó). Ẩn/hiện bằng lớp .no-furi trên host.
+function inlineQuestions(host, qs, xpEach, extra, lv) {
   const items = qs.map((q) => ({ ...q, order: shuffle(q.c.map((_, i) => i)) }));
-  host.innerHTML = items.map((q, qi) => `<article class="content-card q-card" data-qi="${qi}">${extra ? extra(q, qi) : ""}<p class="q-text">${qi + 1}. ${esc(q.q)}</p>
-   ${q.order.map((ci) => `<button class="quiz-option" data-ci="${ci}">${esc(q.c[ci])}</button>`).join("")}<div class="explain" hidden></div></article>`).join("");
+  const F = (s) => lv ? rubyFix(esc(furiMark(s, lv, true))) : esc(s);
+  const draw = () => { host.innerHTML = items.map((q, qi) => `<article class="content-card q-card" data-qi="${qi}">${extra ? extra(q, qi) : ""}<p class="q-text">${qi + 1}. ${F(q.q)}</p>
+   ${q.order.map((ci) => `<button class="quiz-option" data-ci="${ci}">${F(q.c[ci])}</button>`).join("")}<div class="explain" hidden></div></article>`).join(""); };
+  draw();
+  if (lv && !window.NP_FURI) loadFuri(() => { if (host.isConnected && !host.querySelector(".q-card[data-done]")) draw(); });
   host.addEventListener("click", (e) => {
     const b = e.target.closest(".quiz-option"); if (!b) return;
     const card = b.closest(".q-card"); if (card.dataset.done) return;
     const q = items[+card.dataset.qi], ci = +b.dataset.ci; card.dataset.done = 1;
     $$(".quiz-option", card).forEach((o) => { const c = +o.dataset.ci; if (c === q.a) o.classList.add("correct"); else if (c === ci) o.classList.add("wrong"); o.disabled = true; });
     const ok = ci === q.a; if (ok) addXP(xpEach);
-    const ex = $(".explain", card); ex.hidden = false; ex.innerHTML = `<b>${ok ? "✅ Chính xác!" : "❌ Chưa đúng."}</b> ${esc(q.ex || "")}${q.vi ? `<p class="tiny muted">Dịch: ${esc(q.vi)}</p>` : ""}${q.lines ? `<div class="script">${q.lines.map(([w, t]) => `<p><b>${esc(w === "ナ" ? "" : w + "：")}</b>${esc(t)}</p>`).join("")}</div>` : ""}`;
+    const ex = $(".explain", card); ex.hidden = false; ex.innerHTML = `<b>${ok ? "✅ Chính xác!" : "❌ Chưa đúng."}</b> ${esc(q.ex || "")}${q.vi ? `<p class="tiny muted">Dịch: ${esc(q.vi)}</p>` : ""}${q.lines ? `<div class="script">${q.lines.map(([w, t]) => `<p><b>${esc(w === "ナ" ? "" : w + "：")}</b>${F(t)}</p>`).join("")}</div>` : ""}`;
   });
 }
 
@@ -830,14 +834,15 @@ views.listening = (lv) => {
   const list = R.listening[lv] || [];
   main(`${pageHead("LISTENING", "Nghe hiểu", "Bấm ▶ để nghe: câu hỏi được đọc trước, sau đó là hội thoại, cuối cùng câu hỏi được đọc lại — giống đề thật. Chọn đáp án xong sẽ hiện kịch bản và bản dịch.")}
   ${levelChips("data-listening", lv)}
-  <div class="toolbar"><span class="muted">Tốc độ đọc:</span>${[0.7, 0.9, 1.1].map((r) => `<button class="chip ${tts.rate === r ? "active" : ""}" data-rate="${r}">${r === 0.7 ? "Chậm" : r === 0.9 ? "Vừa" : "Nhanh"}</button>`).join("")}<button class="chip" data-voice-settings>🔊 Giọng nam/nữ</button></div>
+  <div class="toolbar"><span class="muted">Tốc độ đọc:</span>${[0.7, 0.9, 1.1].map((r) => `<button class="chip ${tts.rate === r ? "active" : ""}" data-rate="${r}">${r === 0.7 ? "Chậm" : r === 0.9 ? "Vừa" : "Nhanh"}</button>`).join("")}<button class="chip" data-voice-settings>🔊 Giọng nam/nữ</button><label class="switch"><input type="checkbox" id="lFuri" ${ui.furigana ? "checked" : ""}> Furigana</label></div>
   ${voiceTipCard()}
-  <div id="lQuiz"></div>
+  <div id="lQuiz" class="${ui.furigana ? "" : "no-furi"}"></div>
   ${realAudioCard(lv)}
   <article class="content-card"><p class="tiny muted">Âm thanh được tạo bằng công nghệ đọc văn bản (text-to-speech) của thiết bị, không phải bản ghi âm của người bản xứ. Trên iPhone/iPad nên dùng Safari; nếu không có tiếng, kiểm tra nút gạt im lặng.</p></article>`);
   // danh sách giọng có thể tải chậm (Chrome/Edge) → vẽ lại gợi ý khi có
   if (window.speechSynthesis && !tts.jaVoices().length) speechSynthesis.addEventListener("voiceschanged", () => { const t = $("#voiceTip"); if (t && tts.quality() >= VOICE_GOOD) t.remove(); }, { once: true });
-  inlineQuestions($("#lQuiz"), list, 3, (q, qi) => `<div class="listening-panel"><b>${esc(q.title || "Bài " + (qi + 1))}</b><div class="inline-actions"><button class="primary-btn" data-play="${lv}:${qi}">▶ Nghe</button><button class="secondary-btn" data-stop>⏹ Dừng</button></div></div>`);
+  inlineQuestions($("#lQuiz"), list, 3, (q, qi) => `<div class="listening-panel"><b>${rubyFix(esc(furiMark(q.title || "Bài " + (qi + 1), lv, true)))}</b><div class="inline-actions"><button class="primary-btn" data-play="${lv}:${qi}">▶ Nghe</button><button class="secondary-btn" data-stop>⏹ Dừng</button></div></div>`, lv);
+  $("#lFuri").onchange = (e) => { ui.furigana = e.target.checked; $("#lQuiz").classList.toggle("no-furi", !ui.furigana); };
 };
 
 /* Ôn tập (lặp lại ngắt quãng) */
@@ -1066,8 +1071,8 @@ function loadFuri(cb) {
   el.src = "furigana.js?v=" + v; el.onload = () => loadFuri.cbs.forEach((f) => f && f()); el.onerror = () => { loadFuri.busy = false; };
   document.head.appendChild(el);
 }
-function furiMark(text, lv) {
-  const lvn = FURI_LV[lv]; if (!furiOn || !lvn || !text || !window.NP_FURI) return text;
+function furiMark(text, lv, force) {
+  const lvn = FURI_LV[lv]; if (!(furiOn || force) || !lvn || !text || !window.NP_FURI) return text;
   const d = window.NP_FURI[cyrb53(text).toString(36)]; if (!d) return text;
   let out = "", p = 0;
   d.split(";").forEach((x) => { const [o, L, rd, l] = x.split(","), st = +o; if ((lvn < 4 && +l >= lvn) || st < p) return; out += text.slice(p, st) + "\u0001" + text.slice(st, st + +L) + "\u0002" + rd + "\u0003"; p = st + +L; });
