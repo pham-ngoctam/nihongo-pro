@@ -244,9 +244,16 @@ function voiceScore(v) {
   return s;
 }
 const VOICE_GOOD = 60;
+// âm thanh giọng thật tạo sẵn (audio/<mã>.mp3): nam = Keita, nữ = Nanami, người dẫn = Nanami trầm hơn
+const cyrb53 = (str, seed = 0) => { let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed; for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909); return 4294967296 * (2097151 & h2) + (h1 >>> 0); };
+let AUDIO_SET = null;
+const audioSet = () => AUDIO_SET || (window.NP_AUDIO ? (AUDIO_SET = new Set(String(window.NP_AUDIO).split(" "))) : new Set());
+const clipURL = (g, text) => { const h = cyrb53(g + "|" + text).toString(36); return audioSet().has(h) ? "audio/" + h + ".mp3" : null; };
 const tts = {
   rate: store.get("nihongoPro.rate", 0.9),
   pref: store.get("nihongoPro.voices", { m: "", f: "" }),
+  natural: store.get("nihongoPro.natural", true), // ưu tiên âm thanh giọng thật tạo sẵn
+  _run: 0, _a: null,
   mPitch: store.get("nihongoPro.malePitch", 0.45), // cao độ giọng nam khi chỉ có 1 giọng (0.1 rất trầm … 1 bình thường)
   jaVoices() { const vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; return vs.filter((v) => /^ja([-_]|$)/i.test(v.lang)); },
   voice() { const js = tts.jaVoices(); return js.slice().sort((a, b) => voiceScore(b) - voiceScore(a))[0] || null; },
@@ -262,7 +269,7 @@ const tts = {
     if (g === "m") return { voice: m || tts.voice(), distinct };
     return { voice: f || tts.voice(), distinct };
   },
-  stop() { if (window.speechSynthesis) speechSynthesis.cancel(); },
+  stop() { tts._run++; if (tts._a) { try { tts._a.pause(); } catch (e) { } } if (window.speechSynthesis) speechSynthesis.cancel(); },
   say(text, opt = {}) {
     if (!window.speechSynthesis) { toast("Trình duyệt này không hỗ trợ đọc tiếng Nhật."); return; }
     const u = new SpeechSynthesisUtterance(String(text).replace(/[＿★（）()]/g, " "));
@@ -281,8 +288,30 @@ const tts = {
   },
   dialogue(lines, done) {
     tts.stop();
-    if (!tts.voice() && window.speechSynthesis) toast("Không tìm thấy giọng tiếng Nhật trên thiết bị — âm thanh có thể không chuẩn.");
-    lines.forEach(([who, text], idx) => tts.say(text, { ...tts.speakerOpt(who), onend: idx === lines.length - 1 ? done : null }));
+    // tách từng câu thành đoạn: file giọng thật nếu có, không thì đọc bằng giọng máy
+    const segs = [];
+    lines.forEach(([who, text]) => {
+      const g = isMaleSpk(who) ? "m" : isFemaleSpk(who) ? "f" : "n";
+      const nm = g === "n" && String(text).match(/^(\d)、([\s\S]+)$/);
+      const parts = nm ? [nm[1] + "、", nm[2]] : [text];
+      parts.forEach((t) => segs.push({ who, text: t, url: tts.natural ? clipURL(g, t) : null }));
+    });
+    if (segs.some((x) => !x.url) && !tts.voice() && window.speechSynthesis) toast("Không tìm thấy giọng tiếng Nhật trên thiết bị — âm thanh có thể không chuẩn.");
+    const run = tts._run;
+    const next = (i) => {
+      if (run !== tts._run) return;
+      if (i >= segs.length) { if (done) done(); return; }
+      const sg = segs[i];
+      if (sg.url) {
+        const a = tts._a || (tts._a = new Audio());
+        let moved = false;
+        const go = (fallback) => { if (moved) return; moved = true; a.onended = a.onerror = null; if (fallback) tts.say(sg.text, { ...tts.speakerOpt(sg.who), onend: () => next(i + 1) }); else setTimeout(() => next(i + 1), 350); };
+        a.onended = () => go(false); a.onerror = () => go(true);
+        a.src = sg.url; a.playbackRate = Math.min(2, Math.max(0.5, tts.rate / 0.9));
+        const pr = a.play(); if (pr && pr.catch) pr.catch(() => go(true));
+      } else tts.say(sg.text, { ...tts.speakerOpt(sg.who), onend: () => next(i + 1) });
+    };
+    next(0);
   }
 };
 if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => { }; }
@@ -292,6 +321,8 @@ function voiceSettings() {
   const auto = tts.voiceFor("m");
   const names = new Set(js.map((v) => v.name)).size;
   openModal(`<h2>Giọng đọc</h2>
+  <label class="field"><input type="checkbox" data-natural ${tts.natural ? "checked" : ""}> 🎙 Dùng <b>giọng người thật</b> cho bài nghe & đề thi (nam: Keita, nữ: Nanami — âm thanh tạo sẵn, nghe giống nhau trên mọi máy)</label> <button class="secondary-btn" data-voice-test="nat">▶ Nghe thử</button>
+  <p class="tiny muted">Các phần khác (đọc từ vựng, câu ví dụ, văn bản bạn nhập) vẫn dùng giọng của thiết bị bên dưới.</p>
   <p class="muted tiny">Thiết bị này có <b>${js.length}</b> giọng tiếng Nhật. ${!js.length ? "Không tìm thấy giọng tiếng Nhật — hãy cài thêm theo mẹo bên dưới." : auto.distinct ? "Đang dùng 2 giọng khác nhau cho nam và nữ." : names > 1 ? "Chưa nhận ra giọng nam/nữ — hãy chọn thử bên dưới." : `Trình duyệt chỉ cho dùng 1 giọng (${esc(js[0].name)}) nên lời nhân vật nam được đọc bằng giọng này hạ trầm xuống. Chỉnh độ trầm ở thanh bên dưới.`}</p>
   ${js.length ? `<label class="field">Giọng nam <select data-voice-pick="m">${opts(tts.pref.m)}</select></label> <button class="secondary-btn" data-voice-test="m">▶ Nghe thử</button>
   <label class="field">Giọng nữ <select data-voice-pick="f">${opts(tts.pref.f)}</select></label> <button class="secondary-btn" data-voice-test="f">▶ Nghe thử</button>` : ""}
@@ -301,11 +332,12 @@ function voiceSettings() {
    <p class="tiny muted">Trên iPhone/iPad, Safari có thể chỉ cho trang web thấy một số giọng đã tải. Nếu thiếu Otoya/O-ren: thử Cài đặt › Ứng dụng › Safari › Nâng cao › “Bảo vệ nâng cao khỏi theo dõi và lấy dấu vân tay” → chọn chỉ “Duyệt web riêng tư”, rồi đóng hẳn tab và mở lại trang.</p></details>` : ""}
   <p class="tiny muted">Mẹo: Windows/Edge thường có Nanami (nữ) và Keita (nam); macOS/iPhone có Kyoko (nữ) và Otoya (nam) — tải thêm trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói › Tiếng Nhật. Android: cài “Speech Services by Google” và tải gói tiếng Nhật.</p>`);
 }
+document.addEventListener("change", (e) => { const t = e.target.closest("[data-natural]"); if (!t) return; tts.natural = t.checked; store.set("nihongoPro.natural", tts.natural); });
 document.addEventListener("input", (e) => { const t = e.target.closest("[data-male-pitch]"); if (!t) return; tts.mPitch = +t.value; store.set("nihongoPro.malePitch", tts.mPitch); });
 document.addEventListener("change", (e) => { const t = e.target.closest("[data-voice-pick]"); if (!t) return; tts.pref[t.dataset.voicePick] = t.value; store.set("nihongoPro.voices", tts.pref); });
 document.addEventListener("click", (e) => {
   const vt = e.target.closest("[data-voice-try]"); if (vt) { tts.stop(); const v = tts.jaVoices().find((x) => (x.voiceURI || x.name) === vt.dataset.voiceTry); tts.say("こんにちは。日本語の勉強を始めましょう。", { voice: v }); return; }
-  const t = e.target.closest("[data-voice-test]"); if (t) { tts.stop(); const g = t.dataset.voiceTest; tts.dialogue([[g === "m" ? "男" : "女", g === "m" ? "こんにちは。男の人の声です。" : "こんにちは。女の人の声です。"]]); return; }
+  const t = e.target.closest("[data-voice-test]"); if (t) { tts.stop(); const g = t.dataset.voiceTest; if (g === "nat") { tts.dialogue([["男", "すみません、これは何ですか。"], ["女", "それは日本のお茶です。"]]); return; } tts.dialogue([[g === "m" ? "男" : "女", g === "m" ? "こんにちは。男の人の声です。" : "こんにちは。女の人の声です。"]]); return; }
   if (e.target.closest("[data-voice-settings]")) voiceSettings();
 });
 
@@ -331,7 +363,7 @@ function setLevel(lv) { ui.level = lv; store.set("nihongoPro.level", lv); }
 const levelChips = (attr, active, list = LEVELS) => `<div class="toolbar" role="tablist">${list.map((l) => `<button class="chip ${l === active ? "active" : ""}" ${attr}="${l}">${l === "START" ? "Nhập môn" : l === "JY" ? "Thường dụng khác" : l}</button>`).join("")}</div>`;
 const pageHead = (eyebrow, title, lead) => `<span class="eyebrow">${eyebrow}</span><h1 class="page-title">${title}</h1>${lead ? `<p class="page-lead">${lead}</p>` : ""}`;
 const speakBtn = (text) => `<button class="icon-btn sm" data-say="${esc(text)}" aria-label="Nghe">🔊</button>`;
-function main(html) { const m = $("#main"); m.innerHTML = html + `<footer>© Nihongo Pro · Giải thích bằng tiếng Việt · Không liên kết với JLPT/JEES/Japan Foundation<br>Dữ liệu: danh sách JLPT của Jonathan Waller (CC BY), JMdict & KANJIDIC2 © EDRDG (CC BY-SA 4.0), nét viết KanjiVG © Ulrich Apel (CC BY-SA 3.0), nhận dạng chữ viết tay KanjiCanvas (MIT)</footer>`; m.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+function main(html) { const m = $("#main"); m.innerHTML = html + `<footer>© Nihongo Pro · Giải thích bằng tiếng Việt · Không liên kết với JLPT/JEES/Japan Foundation<br>Dữ liệu: danh sách JLPT của Jonathan Waller (CC BY), JMdict & KANJIDIC2 © EDRDG (CC BY-SA 4.0), nét viết KanjiVG © Ulrich Apel (CC BY-SA 3.0), nhận dạng chữ viết tay KanjiCanvas (MIT), giọng đọc bài nghe Microsoft Neural TTS (Keita, Nanami)</footer>`; m.focus({ preventScroll: true }); window.scrollTo(0, 0); }
 
 /* ---------- các trang ---------- */
 const views = {};
