@@ -294,10 +294,13 @@ function voiceSettings() {
   ${js.length ? `<label class="field">Giọng nam <select data-voice-pick="m">${opts(tts.pref.m)}</select></label> <button class="secondary-btn" data-voice-test="m">▶ Nghe thử</button>
   <label class="field">Giọng nữ <select data-voice-pick="f">${opts(tts.pref.f)}</select></label> <button class="secondary-btn" data-voice-test="f">▶ Nghe thử</button>` : ""}
   <p class="tiny muted">⭐ = giọng chất lượng cao (gần giọng người thật). ${tts.quality() >= VOICE_GOOD ? "Thiết bị này đã có giọng chất lượng cao và trang tự dùng giọng đó." : "Thiết bị này chỉ có giọng cơ bản — xem cách lấy giọng tự nhiên ở mục Nghe hiểu."}</p>
+  ${js.length ? `<details class="voice-diag"><summary class="tiny">Danh sách giọng trình duyệt cho phép dùng (${js.length})</summary><ul>${js.slice().sort((a, b) => voiceScore(b) - voiceScore(a)).map((v) => `<li><button class="icon-btn sm" data-voice-try="${esc(v.voiceURI || v.name)}" aria-label="Nghe thử">▶</button> <b>${esc(voiceLabel(v))}</b> <small class="muted">${esc(v.voiceURI || "")} · ${esc(v.lang)}${v.localService === false ? " · online" : ""}</small></li>`).join("")}</ul>
+   <p class="tiny muted">Trên iPhone/iPad, Safari có thể chỉ cho trang web thấy một số giọng đã tải. Nếu thiếu Otoya/O-ren: thử Cài đặt › Ứng dụng › Safari › Nâng cao › “Bảo vệ nâng cao khỏi theo dõi và lấy dấu vân tay” → chọn chỉ “Duyệt web riêng tư”, rồi đóng hẳn tab và mở lại trang.</p></details>` : ""}
   <p class="tiny muted">Mẹo: Windows/Edge thường có Nanami (nữ) và Keita (nam); macOS/iPhone có Kyoko (nữ) và Otoya (nam) — tải thêm trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói › Tiếng Nhật. Android: cài “Speech Services by Google” và tải gói tiếng Nhật.</p>`);
 }
 document.addEventListener("change", (e) => { const t = e.target.closest("[data-voice-pick]"); if (!t) return; tts.pref[t.dataset.voicePick] = t.value; store.set("nihongoPro.voices", tts.pref); });
 document.addEventListener("click", (e) => {
+  const vt = e.target.closest("[data-voice-try]"); if (vt) { tts.stop(); const v = tts.jaVoices().find((x) => (x.voiceURI || x.name) === vt.dataset.voiceTry); tts.say("こんにちは。日本語の勉強を始めましょう。", { voice: v }); return; }
   const t = e.target.closest("[data-voice-test]"); if (t) { tts.stop(); const g = t.dataset.voiceTest; tts.dialogue([[g === "m" ? "男" : "女", g === "m" ? "こんにちは。男の人の声です。" : "こんにちは。女の人の声です。"]]); return; }
   if (e.target.closest("[data-voice-settings]")) voiceSettings();
 });
