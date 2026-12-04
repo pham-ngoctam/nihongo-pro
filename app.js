@@ -247,6 +247,7 @@ const VOICE_GOOD = 60;
 const tts = {
   rate: store.get("nihongoPro.rate", 0.9),
   pref: store.get("nihongoPro.voices", { m: "", f: "" }),
+  mPitch: store.get("nihongoPro.malePitch", 0.45), // cao độ giọng nam khi chỉ có 1 giọng (0.1 rất trầm … 1 bình thường)
   jaVoices() { const vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; return vs.filter((v) => /^ja([-_]|$)/i.test(v.lang)); },
   voice() { const js = tts.jaVoices(); return js.slice().sort((a, b) => voiceScore(b) - voiceScore(a))[0] || null; },
   quality() { const v = tts.voice(); return v ? voiceScore(v) : -1; },
@@ -276,7 +277,7 @@ const tts = {
     const { voice, distinct } = tts.voiceFor(g);
     if (distinct) return { voice, pitch: g === "m" ? 0.9 : 1.1 };
     // chỉ có 1 giọng: hạ/nâng cao độ mạnh và đổi nhẹ tốc độ để nghe khác nhau rõ
-    return { voice, pitch: g === "m" ? 0.45 : 1.6, rateMul: g === "m" ? 0.92 : 1.05 };
+    return { voice, pitch: g === "m" ? tts.mPitch : 1.6, rateMul: g === "m" ? 0.92 : 1.05 };
   },
   dialogue(lines, done) {
     tts.stop();
@@ -289,15 +290,18 @@ function voiceSettings() {
   const js = tts.jaVoices();
   const opts = (sel) => `<option value="">Tự động</option>${js.slice().sort((a, b) => voiceScore(b) - voiceScore(a)).map((v) => `<option value="${esc(v.voiceURI || v.name)}" ${(v.voiceURI || v.name) === sel || (v.name === sel && !js.some((x) => x.voiceURI === sel)) ? "selected" : ""}>${voiceScore(v) >= VOICE_GOOD ? "⭐ " : ""}${esc(voiceLabel(v))}</option>`).join("")}`;
   const auto = tts.voiceFor("m");
+  const names = new Set(js.map((v) => v.name)).size;
   openModal(`<h2>Giọng đọc</h2>
-  <p class="muted tiny">Thiết bị này có <b>${js.length}</b> giọng tiếng Nhật. ${!js.length ? "Không tìm thấy giọng tiếng Nhật — hãy cài thêm theo mẹo bên dưới." : auto.distinct ? "Đang dùng 2 giọng khác nhau cho nam và nữ." : js.length > 1 ? "Chưa nhận ra giọng nam/nữ — hãy chọn thử bên dưới." : "Chỉ có 1 giọng nên nam/nữ được phân biệt bằng cao độ (trầm/cao)."}</p>
+  <p class="muted tiny">Thiết bị này có <b>${js.length}</b> giọng tiếng Nhật. ${!js.length ? "Không tìm thấy giọng tiếng Nhật — hãy cài thêm theo mẹo bên dưới." : auto.distinct ? "Đang dùng 2 giọng khác nhau cho nam và nữ." : names > 1 ? "Chưa nhận ra giọng nam/nữ — hãy chọn thử bên dưới." : `Trình duyệt chỉ cho dùng 1 giọng (${esc(js[0].name)}) nên lời nhân vật nam được đọc bằng giọng này hạ trầm xuống. Chỉnh độ trầm ở thanh bên dưới.`}</p>
   ${js.length ? `<label class="field">Giọng nam <select data-voice-pick="m">${opts(tts.pref.m)}</select></label> <button class="secondary-btn" data-voice-test="m">▶ Nghe thử</button>
   <label class="field">Giọng nữ <select data-voice-pick="f">${opts(tts.pref.f)}</select></label> <button class="secondary-btn" data-voice-test="f">▶ Nghe thử</button>` : ""}
+  ${js.length && !auto.distinct ? `<label class="field">Độ trầm giọng nam <input type="range" min="0.1" max="1" step="0.05" value="${tts.mPitch}" data-male-pitch> <span class="tiny muted">trầm ← → bình thường</span></label> <button class="secondary-btn" data-voice-test="m">▶ Nghe thử giọng nam</button>` : ""}
   <p class="tiny muted">⭐ = giọng chất lượng cao (gần giọng người thật). ${tts.quality() >= VOICE_GOOD ? "Thiết bị này đã có giọng chất lượng cao và trang tự dùng giọng đó." : "Thiết bị này chỉ có giọng cơ bản — xem cách lấy giọng tự nhiên ở mục Nghe hiểu."}</p>
   ${js.length ? `<details class="voice-diag"><summary class="tiny">Danh sách giọng trình duyệt cho phép dùng (${js.length})</summary><ul>${js.slice().sort((a, b) => voiceScore(b) - voiceScore(a)).map((v) => `<li><button class="icon-btn sm" data-voice-try="${esc(v.voiceURI || v.name)}" aria-label="Nghe thử">▶</button> <b>${esc(voiceLabel(v))}</b> <small class="muted">${esc(v.voiceURI || "")} · ${esc(v.lang)}${v.localService === false ? " · online" : ""}</small></li>`).join("")}</ul>
    <p class="tiny muted">Trên iPhone/iPad, Safari có thể chỉ cho trang web thấy một số giọng đã tải. Nếu thiếu Otoya/O-ren: thử Cài đặt › Ứng dụng › Safari › Nâng cao › “Bảo vệ nâng cao khỏi theo dõi và lấy dấu vân tay” → chọn chỉ “Duyệt web riêng tư”, rồi đóng hẳn tab và mở lại trang.</p></details>` : ""}
   <p class="tiny muted">Mẹo: Windows/Edge thường có Nanami (nữ) và Keita (nam); macOS/iPhone có Kyoko (nữ) và Otoya (nam) — tải thêm trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói › Tiếng Nhật. Android: cài “Speech Services by Google” và tải gói tiếng Nhật.</p>`);
 }
+document.addEventListener("input", (e) => { const t = e.target.closest("[data-male-pitch]"); if (!t) return; tts.mPitch = +t.value; store.set("nihongoPro.malePitch", tts.mPitch); });
 document.addEventListener("change", (e) => { const t = e.target.closest("[data-voice-pick]"); if (!t) return; tts.pref[t.dataset.voicePick] = t.value; store.set("nihongoPro.voices", tts.pref); });
 document.addEventListener("click", (e) => {
   const vt = e.target.closest("[data-voice-try]"); if (vt) { tts.stop(); const v = tts.jaVoices().find((x) => (x.voiceURI || x.name) === vt.dataset.voiceTry); tts.say("こんにちは。日本語の勉強を始めましょう。", { voice: v }); return; }
