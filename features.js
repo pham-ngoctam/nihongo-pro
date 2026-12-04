@@ -3,7 +3,7 @@
    Dùng chung các hàm của app.js qua window.NP_API. */
 (function () {
 "use strict";
-const { $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, speakBtn, meanHTML, fold, tts } = window.NP_API;
+const { $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts } = window.NP_API;
 
 /* ---------- Dịch máy sang tiếng Việt ---------- */
 const MT = {
@@ -121,11 +121,20 @@ let jmdToken = 0, jmdLast = [];
 async function jmdSearchInto(q) {
   const box = $("#jmdOut"); if (!box) return;
   q = (q || "").trim();
-  let qq = q; if (/^[a-z' -]+$/i.test(q)) { const k = romajiToKana(q.toLowerCase()); if (/^[ぁ-ゖー]+$/.test(k)) qq = k; else qq = ""; }
-  if (!qq || !/[぀-ヿ㐀-鿿豈-﫿々]/.test(qq)) { box.innerHTML = ""; return; }
+  let qq = q, alts = [], longs = [];
+  if (isRomaji(q)) { const v = romajiVariants(q); alts = v.main; longs = v.long.slice(0, 8); qq = alts.join("・"); }
+  else alts = [q];
+  if (!alts.length || !/[぀-ヿ㐀-鿿豈-﫿々]/.test(qq)) { box.innerHTML = ""; return; }
   const tok = ++jmdToken; box.innerHTML = `<article class="content-card"><p class="muted">Đang tìm trong từ điển JMdict…</p></article>`;
   try {
-    const r = await JMD.search(qq); await JMD.loadVi(r.list); if (tok !== jmdToken) return; jmdLast = r.list;
+    // tìm mọi cách hiểu romaji, gộp kết quả: khớp nguyên từ trước, từ thông dụng trước
+    const exactOf = (e, k) => (e[1] ? e[1].split("|") : []).concat(e[2].split("|")).map(kataToHira).includes(k);
+    const res = await Promise.all([...alts.map((k) => JMD.search(k).then((r) => ({ r, k, long: false }))), ...longs.map((k) => JMD.search(k).then((r) => ({ r, k, long: true })))]);
+    const seen = new Set(), pool = [];
+    res.forEach(({ r, k, long }) => r.list.forEach((e, i) => { const ex = exactOf(e, k); if (long && !ex) return; const id = e[1] + "#" + e[2]; if (seen.has(id)) return; seen.add(id); pool.push([(ex ? 0 : 10) + (long ? 1 : 0) - e[4] * 5 + i * 0.01, e]); }));
+    pool.sort((a, b) => a[0] - b[0]);
+    const r = { list: pool.slice(0, 40).map((x) => x[1]), short: res.some((x) => !x.long && x.r.short) };
+    await JMD.loadVi(r.list); if (tok !== jmdToken) return; jmdLast = r.list;
     box.innerHTML = `<article class="content-card"><h2>Từ điển đầy đủ · JMdict (${r.list.length}${r.list.length >= 40 ? "+" : ""})</h2>
       <p class="tiny muted">${JMD.index.count.toLocaleString("vi-VN")} mục từ. Đã có nghĩa tiếng Việt cho từ trong giáo trình JLPT và ${(JMD.index.viCount || 0).toLocaleString("vi-VN")} từ thông dụng khác (đang bổ sung dần); từ chưa có hiện nghĩa tiếng Anh, bấm “Dịch nghĩa” để dịch máy.${r.short ? ` Gõ thêm chữ để xem các từ bắt đầu bằng “${esc(qq)}”.` : ""}</p>
       ${r.list.length ? r.list.map(jmdRow).join("") : `<p class="muted">Không có mục nào bắt đầu bằng “${esc(qq)}”.</p>`}</article>`;

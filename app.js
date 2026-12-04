@@ -178,16 +178,49 @@ function furiganaHTML(text) {
 
 /* ---------- romaji → hiragana (để tra bằng romaji) ---------- */
 const ROMA = { kya: "きゃ", kyu: "きゅ", kyo: "きょ", sha: "しゃ", shu: "しゅ", sho: "しょ", sya: "しゃ", syu: "しゅ", syo: "しょ", cha: "ちゃ", chu: "ちゅ", cho: "ちょ", tya: "ちゃ", tyu: "ちゅ", tyo: "ちょ", nya: "にゃ", nyu: "にゅ", nyo: "にょ", hya: "ひゃ", hyu: "ひゅ", hyo: "ひょ", mya: "みゃ", myu: "みゅ", myo: "みょ", rya: "りゃ", ryu: "りゅ", ryo: "りょ", gya: "ぎゃ", gyu: "ぎゅ", gyo: "ぎょ", ja: "じゃ", ju: "じゅ", jo: "じょ", jya: "じゃ", jyu: "じゅ", jyo: "じょ", bya: "びゃ", byu: "びゅ", byo: "びょ", pya: "ぴゃ", pyu: "ぴゅ", pyo: "ぴょ", shi: "し", chi: "ち", tsu: "つ", ka: "か", ki: "き", ku: "く", ke: "け", ko: "こ", sa: "さ", si: "し", su: "す", se: "せ", so: "そ", ta: "た", ti: "ち", tu: "つ", te: "て", to: "と", na: "な", ni: "に", nu: "ぬ", ne: "ね", no: "の", ha: "は", hi: "ひ", fu: "ふ", hu: "ふ", he: "へ", ho: "ほ", ma: "ま", mi: "み", mu: "む", me: "め", mo: "も", ya: "や", yu: "ゆ", yo: "よ", ra: "ら", ri: "り", ru: "る", re: "れ", ro: "ろ", wa: "わ", wo: "を", ga: "が", gi: "ぎ", gu: "ぐ", ge: "げ", go: "ご", za: "ざ", ji: "じ", zi: "じ", zu: "ず", ze: "ぜ", zo: "ぞ", da: "だ", di: "ぢ", du: "づ", de: "で", do: "ど", ba: "ば", bi: "び", bu: "ぶ", be: "べ", bo: "ぼ", pa: "ぱ", pi: "ぴ", pu: "ぷ", pe: "ぺ", po: "ぽ", a: "あ", i: "い", u: "う", e: "え", o: "お", "-": "ー" };
-function romajiToKana(input) {
-  let s = input.toLowerCase(), out = "", i = 0;
-  while (i < s.length) {
-    if (s[i] === "n" && (i + 1 === s.length || !"aiueoy".includes(s[i + 1]))) { out += "ん"; i += s[i + 1] === "'" || s[i + 1] === "n" ? 2 : 1; continue; }
-    if (i + 1 < s.length && s[i] === s[i + 1] && !"aiueon".includes(s[i]) && /[a-z]/.test(s[i])) { out += "っ"; i++; continue; }
-    let m = null;
-    for (const len of [3, 2, 1]) { const part = s.substr(i, len); if (ROMA[part]) { m = [ROMA[part], len]; break; } }
-    if (m) { out += m[0]; i += m[1]; } else { out += s[i]; i++; }
+/* Romaji → kana. Romaji vốn mập mờ: “kinen” có thể là きねん (記念) hoặc きんえん (禁煙, viết chuẩn là kin'en);
+   “tokyo/benkyo” thường bỏ trường âm (とうきょう/べんきょう). romajiVariants trả về mọi cách hiểu hợp lý. */
+const ROMA_RE = /^[a-zāīūēōâîûêô' -]+$/i;
+const isRomaji = (q) => ROMA_RE.test(q) && /[a-zāīūēōâîûêô]/i.test(q);
+function romaNorm(q) { return String(q).toLowerCase().replace(/[āâ]/g, "aa").replace(/[īî]/g, "ii").replace(/[ūû]/g, "uu").replace(/[ēê]/g, "ei").replace(/[ōô]/g, "ou").replace(/\s+/g, ""); }
+function romajiParse(s, cap = 16) {
+  let states = [[0, ""]]; const done = [];
+  while (states.length) {
+    const next = [];
+    for (const [i, out] of states) {
+      if (i >= s.length) { done.push(out); continue; }
+      const c = s[i], d = s[i + 1];
+      if (c === "n" && d === "'") { next.push([i + 2, out + "ん"]); continue; }
+      if (c === "n" && d === "n" && (i + 2 >= s.length || !"aiueoy".includes(s[i + 2]))) { next.push([i + 2, out + "ん"]); continue; }
+      if (c === "n" && (d === undefined || !"aiueoy".includes(d))) { next.push([i + 1, out + "ん"]); continue; }
+      if (c === "m" && d && "bpm".includes(d)) { next.push([i + 1, out + "ん"]); continue; }
+      if (d && c === d && !"aiueon".includes(c) && /[a-z]/.test(c)) { next.push([i + 1, out + "っ"]); continue; }
+      if (c === "t" && d === "c" && s[i + 2] === "h") { next.push([i + 1, out + "っ"]); continue; }
+      let m = null;
+      for (const len of [3, 2, 1]) { const part = s.substr(i, len); if (ROMA[part]) { m = [ROMA[part], len]; break; } }
+      next.push(m ? [i + m[1], out + m[0]] : [i + 1, out + c]);
+      if (c === "n" && d && "aiueoy".includes(d) && !out.endsWith("ん")) next.push([i + 1, out + "ん"]); // kinen → きんえん
+    }
+    states = next.slice(0, cap);
   }
-  return out;
+  return [...new Set(done)];
+}
+function romajiToKana(input) { return romajiParse(romaNorm(input), 1)[0] || ""; }
+const O_ROW = "おこごそぞとどのほぼぽもよろょ", U_ROW = "うくぐすずつづぬふぶぷむゆるゅ", E_ROW = "えけげせぜてでねへべぺめれ";
+function longVariants(k, cap = 24) {
+  let out = [k];
+  for (let i = k.length - 1; i >= 0 && out.length < cap; i--) {
+    const ch = k[i], nx = k[i + 1], add = O_ROW.includes(ch) ? "う" : U_ROW.includes(ch) ? "う" : E_ROW.includes(ch) ? "い" : "";
+    if (!add || nx === "う" || nx === "い" || nx === "ー" || nx === "ょ" || nx === "ゅ" || nx === "ゃ") continue;
+    out = out.concat(out.map((v) => v.slice(0, i + 1) + add + v.slice(i + 1)));
+  }
+  return [...new Set(out)].slice(0, cap);
+}
+/* main: cách hiểu trực tiếp (kể cả n/n'); long: thêm trường âm bị bỏ khi gõ (chỉ dùng để khớp nguyên từ) */
+function romajiVariants(q) {
+  const s = romaNorm(q), main = romajiParse(s).filter((k) => /^[ぁ-ゖー]+$/.test(k));
+  const long = [...new Set(main.flatMap((k) => longVariants(k)))].filter((k) => !main.includes(k));
+  return { main, long };
 }
 
 /* ---------- giọng đọc tiếng Nhật ---------- */
@@ -408,28 +441,33 @@ views.dict = (q) => {
 };
 function searchDict(q) {
   if (!q) return { words: [], kanji: [], grammar: [] };
-  const qh = kataToHira(/^[a-z' -]+$/i.test(q) ? romajiToKana(q) : q), qf = fold(q);
+  const rv = isRomaji(q) ? romajiVariants(q) : null;
+  const qhs = rv && rv.main.length ? rv.main : [kataToHira(q)], qh = qhs[0], longs = rv ? rv.long : [], qf = fold(q);
   const diac = fold(q) !== q.toLowerCase(), norm = (x) => diac ? String(x).toLowerCase() : fold(x), qn = norm(q);
   const wordRe = new RegExp(`(^|[^\\p{L}])${qn.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}])`, "u");
   const score = (d) => {
-    if (d.w === q || kataToHira(d.r).split("／").includes(qh)) return 0;
-    if (d.w.startsWith(q) || kataToHira(d.r).startsWith(qh)) return 1;
-    if (d.w.includes(q) || kataToHira(d.r).includes(qh)) return 2;
+    const rs = kataToHira(d.r).split(/\s*[;／]\s*/);
+    if (d.w === q || rs.some((r) => qhs.includes(r))) return 0;
+    if (longs.length && rs.some((r) => longs.includes(r))) return 0.5;
+    if (d.w.startsWith(q) || rs.some((r) => qhs.some((h) => r.startsWith(h)))) return 1;
+    if (d.w.includes(q) || qhs.some((h) => kataToHira(d.r).includes(h))) return 2;
     const mf = norm(d.m); if (mf.split(/[,;()]/).some((x) => x.trim() === qn)) return 1.5;
     if (qn.length >= 2 && wordRe.test(mf)) return 3;
     return 9;
   };
   const words = DICT.map((d) => [score(d), d]).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0] || a[1].w.length - b[1].w.length).map(([, d]) => d).slice(0, 60);
-  const kanji = Object.values(KANJI_MAP).filter((k) => q.includes(k.k) || fold(k.hv) === qf || (qf.length >= 2 && fold(k.m).includes(qf)) || kataToHira(k.on).split("・").includes(qh) || k.kun.replace(/[()]/g, "").split("・").includes(qh)).slice(0, 20);
+  const kanji = Object.values(KANJI_MAP).filter((k) => q.includes(k.k) || fold(k.hv) === qf || (qf.length >= 2 && fold(k.m).includes(qf)) || kataToHira(k.on).split("・").some((x) => qhs.includes(x)) || k.kun.replace(/[()]/g, "").split("・").some((x) => qhs.includes(x))).slice(0, 20);
   const grammar = LEVELS.flatMap((l) => C.grammar[l].map((g) => ({ g, l }))).filter(({ g }) => g[0].includes(q) || (qf.length >= 2 && fold(g[1]).includes(qf)) || (q.length >= 2 && g[0].replace(/[～〜]/g, "").includes(q.replace(/[～〜]/g, "")))).slice(0, 15);
-  return { words, kanji, grammar };
+  return { words, kanji, grammar, rv };
 }
 function renderDict(q) {
   const box = $("#dictResult"); if (!box) return;
   if (!q) { box.innerHTML = `<article class="content-card"><p class="muted">Kho tra cứu hiện có <b>${DICT.length}</b> từ vựng, <b>${Object.keys(KANJI_MAP).length}</b> kanji có âm Hán Việt và <b>${LEVELS.reduce((s, l) => s + C.grammar[l].length, 0)}</b> mẫu ngữ pháp, cùng từ điển đầy đủ <b>JMdict</b> hơn 217.000 mục (tải theo phần khi tra).</p></article>`; if (window.jmdSearchInto) jmdSearchInto(""); return; }
   const r = searchDict(q);
   const total = r.words.length + r.kanji.length + r.grammar.length;
-  box.innerHTML = `${total ? "" : `<article class="content-card"><p>Không tìm thấy “${esc(q)}” trong kho của trang.</p></article>`}
+  const shown = r.rv ? r.rv.main.filter((k, i) => !i || DICT.some((d) => kataToHira(d.r).startsWith(k))) : [];
+  const rvNote = r.rv && r.rv.main.length ? `<p class="tiny muted roma-note">Romaji “${esc(q)}” được hiểu là: ${shown.map((k) => `<a class="chip" href="#/dict/${encodeURIComponent(k)}">${esc(k)}</a>`).join(" ")} · có tính cả trường âm hay bị bỏ khi gõ (tokyo → とうきょう, benkyo → べんきょう). Muốn chỉ định rõ, gõ <b>n'</b> (kin'en → きんえん) hoặc gõ thẳng kana.</p>` : "";
+  box.innerHTML = `${rvNote}${total ? "" : `<article class="content-card"><p>Không tìm thấy “${esc(q)}” trong kho của trang.</p></article>`}
   ${r.words.length ? `<article class="content-card"><h2>Từ vựng (${r.words.length})</h2><div class="table-wrap"><table class="vocab-table"><thead><tr><th>Từ</th><th>Cách đọc</th><th>Nghĩa</th><th>Cấp</th><th></th></tr></thead><tbody>
    ${r.words.map((d) => `<tr><td class="jp-cell">${readHTML(d.w)}</td><td class="read-cell">${readHTML(d.r)}</td><td>${meanHTML(d.m)}</td><td><span class="badge">${d.lv === "START" ? "入門" : d.lv}</span></td><td class="nowrap">${speakBtn(d.w)}<button class="icon-btn sm ${P.known.includes(d.id) ? "on" : ""}" data-known="${esc(d.id)}" title="Đã thuộc">${P.known.includes(d.id) ? "✓" : "☆"}</button></td></tr>`).join("")}</tbody></table></div></article>` : ""}
   ${r.kanji.length ? `<article class="content-card"><h2>Kanji (${r.kanji.length})</h2><div class="kanji-grid">${r.kanji.map(kanjiTile).join("")}</div></article>` : ""}
@@ -1232,7 +1270,7 @@ $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("#
 $("#globalSearch").addEventListener("submit", (e) => { e.preventDefault(); const v = $("#globalQ").value.trim(); if (v) go("#/dict/" + encodeURIComponent(v)); });
 
 /* API cho features.js */
-window.NP_API = { $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
+window.NP_API = { $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
 
 /* ---------- khởi động ---------- */
 renderTopStats(); updateIdentity(); router(); cloud.init();
