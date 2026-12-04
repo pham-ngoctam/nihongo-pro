@@ -229,17 +229,30 @@ const MALE_RE = /ichiro|keita|otoya|hattori|daichi|naoki|takumi|kenji|shinji|hir
 const FEMALE_RE = /haruka|ayumi|sayaka|nanami|kyoko|o-ren|mizuki|aoi|mayu|shiori|nozomi|kaori|female|女性|ja-jp-x-htm|ja-jp-x-jab/i;
 const isMaleSpk = (w) => /^(男|父|息子|兄|弟|夫|店長男)/.test(w);
 const isFemaleSpk = (w) => /^(女|母|娘|姉|妹|妻)/.test(w);
+/* Chấm chất lượng giọng: giọng thần kinh (Edge “Natural/Online”), giọng Premium/Enhanced của Apple, Google > giọng cơ bản */
+function voiceScore(v) {
+  const n = v.name + " " + v.voiceURI; let s = 0;
+  if (/natural|neural/i.test(n)) s += 100; else if (/online/i.test(n)) s += 90;
+  if (/premium|enhanced|プレミアム|拡張/i.test(n)) s += 80;
+  if (/siri/i.test(n)) s += 70;
+  if (/google/i.test(n)) s += 60;
+  if (/ja[-_]JP/i.test(v.lang)) s += 2; if (v.default) s += 1;
+  return s;
+}
+const VOICE_GOOD = 60;
 const tts = {
   rate: store.get("nihongoPro.rate", 0.9),
   pref: store.get("nihongoPro.voices", { m: "", f: "" }),
   jaVoices() { const vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; return vs.filter((v) => /^ja([-_]|$)/i.test(v.lang)); },
-  voice() { const js = tts.jaVoices(); return js.find((v) => /ja[-_]JP/i.test(v.lang) && v.default) || js.find((v) => /ja[-_]JP/i.test(v.lang)) || js[0] || null; },
+  voice() { const js = tts.jaVoices(); return js.slice().sort((a, b) => voiceScore(b) - voiceScore(a))[0] || null; },
+  quality() { const v = tts.voice(); return v ? voiceScore(v) : -1; },
   // trả về { voice, distinct } cho giới tính g ("m" | "f")
   voiceFor(g) {
     const js = tts.jaVoices(); if (!js.length) return { voice: null, distinct: false };
     const byName = (n) => n && js.find((v) => v.name === n);
-    const m = byName(tts.pref.m) || js.find((v) => MALE_RE.test(v.name + " " + v.voiceURI));
-    const f = byName(tts.pref.f) || js.find((v) => FEMALE_RE.test(v.name + " " + v.voiceURI) && v !== m) || js.find((v) => v !== m);
+    const best = js.slice().sort((a, b) => voiceScore(b) - voiceScore(a));
+    const m = byName(tts.pref.m) || best.find((v) => MALE_RE.test(v.name + " " + v.voiceURI));
+    const f = byName(tts.pref.f) || best.find((v) => FEMALE_RE.test(v.name + " " + v.voiceURI) && v !== m) || best.find((v) => v !== m);
     const distinct = !!(m && f && m !== f);
     if (g === "m") return { voice: m || tts.voice(), distinct };
     return { voice: f || tts.voice(), distinct };
@@ -270,12 +283,13 @@ const tts = {
 if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => { }; }
 function voiceSettings() {
   const js = tts.jaVoices();
-  const opts = (sel) => `<option value="">Tự động</option>${js.map((v) => `<option value="${esc(v.name)}" ${v.name === sel ? "selected" : ""}>${esc(v.name)}</option>`).join("")}`;
+  const opts = (sel) => `<option value="">Tự động</option>${js.slice().sort((a, b) => voiceScore(b) - voiceScore(a)).map((v) => `<option value="${esc(v.name)}" ${v.name === sel ? "selected" : ""}>${voiceScore(v) >= VOICE_GOOD ? "⭐ " : ""}${esc(v.name)}</option>`).join("")}`;
   const auto = tts.voiceFor("m");
   openModal(`<h2>Giọng đọc</h2>
   <p class="muted tiny">Thiết bị này có <b>${js.length}</b> giọng tiếng Nhật. ${!js.length ? "Không tìm thấy giọng tiếng Nhật — hãy cài thêm theo mẹo bên dưới." : auto.distinct ? "Đang dùng 2 giọng khác nhau cho nam và nữ." : js.length > 1 ? "Chưa nhận ra giọng nam/nữ — hãy chọn thử bên dưới." : "Chỉ có 1 giọng nên nam/nữ được phân biệt bằng cao độ (trầm/cao)."}</p>
   ${js.length ? `<label class="field">Giọng nam <select data-voice-pick="m">${opts(tts.pref.m)}</select></label> <button class="secondary-btn" data-voice-test="m">▶ Nghe thử</button>
   <label class="field">Giọng nữ <select data-voice-pick="f">${opts(tts.pref.f)}</select></label> <button class="secondary-btn" data-voice-test="f">▶ Nghe thử</button>` : ""}
+  <p class="tiny muted">⭐ = giọng chất lượng cao (gần giọng người thật). ${tts.quality() >= VOICE_GOOD ? "Thiết bị này đã có giọng chất lượng cao và trang tự dùng giọng đó." : "Thiết bị này chỉ có giọng cơ bản — xem cách lấy giọng tự nhiên ở mục Nghe hiểu."}</p>
   <p class="tiny muted">Mẹo: Windows/Edge thường có Nanami (nữ) và Keita (nam); macOS/iPhone có Kyoko (nữ) và Otoya (nam) — tải thêm trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói › Tiếng Nhật. Android: cài “Speech Services by Google” và tải gói tiếng Nhật.</p>`);
 }
 document.addEventListener("change", (e) => { const t = e.target.closest("[data-voice-pick]"); if (!t) return; tts.pref[t.dataset.voicePick] = t.value; store.set("nihongoPro.voices", tts.pref); });
@@ -656,14 +670,43 @@ function inlineQuestions(host, qs, xpEach, extra) {
 }
 
 /* Nghe hiểu */
+/* Nguồn nghe giọng người thật, miễn phí, của tổ chức chính thức: [tên, mô tả, url, cấp] */
+const REAL_AUDIO = [
+  ["Đề mẫu chính thức JLPT (jlpt.jp)", "Đề mẫu N1–N5 kèm file nghe thật và đáp án — gần với đề thi nhất.", "https://www.jlpt.jp/samples/forlearners.html", ["N5", "N4", "N3", "N2", "N1"]],
+  ["NHK WORLD · Easy Japanese (tiếng Việt)", "48 bài hội thoại ngắn có giải thích tiếng Việt, file nghe tải miễn phí.", "https://www.nhk.or.jp/lesson/vi/", ["START", "N5", "N4"]],
+  ["いろどり (Irodori) · Japan Foundation", "Giáo trình hội thoại đời sống, có file nghe miễn phí cho mọi bài.", "https://www.irodori.jpf.go.jp/", ["START", "N5", "N4"]],
+  ["エリンが挑戦！(Erin's Challenge) · Japan Foundation", "Phim ngắn về đời sống học sinh Nhật, có phụ đề và tốc độ chậm.", "https://www.erin.jpf.go.jp/", ["N5", "N4", "N3"]],
+  ["まるごと (Marugoto) · Japan Foundation", "Giáo trình theo cấp A1–B1, có file nghe.", "https://www.marugoto.org/", ["START", "N5", "N4", "N3"]],
+  ["NHK NEWS WEB EASY", "Tin tức tiếng Nhật đơn giản, có furigana và giọng đọc phát thanh viên.", "https://www3.nhk.or.jp/news/easy/", ["N4", "N3", "N2"]],
+  ["NHK ニュース", "Tin tức thời sự có video — luyện nghe tốc độ thật cho N2–N1 và EJU.", "https://www3.nhk.or.jp/news/", ["N2", "N1"]],
+  ["JF にほんご eラーニング みなと", "Nền tảng học của Japan Foundation, nhiều khóa nghe miễn phí theo cấp.", "https://minato-jf.jp/", ["START", "N5", "N4", "N3", "N2"]]
+];
+function realAudioCard(lv) {
+  const list = REAL_AUDIO.filter((x) => x[3].includes(lv));
+  return `<article class="content-card"><h2>🎙️ Nghe giọng người thật (${lvName(lv)})</h2>
+  <p class="muted">Nguồn miễn phí của JLPT, NHK và Japan Foundation — mở ở tab mới. Nên kết hợp: nghe giọng thật ở đây, rồi làm bài luyện của trang để kiểm tra.</p>
+  <ul class="notes">${list.map(([n, d, u]) => `<li><a target="_blank" rel="noopener" href="${u}">${esc(n)} ↗</a><br><small class="muted">${esc(d)}</small></li>`).join("")}</ul></article>`;
+}
+function voiceTipCard() {
+  if (!window.speechSynthesis || store.get("nihongoPro.voiceTipOff", false) || tts.quality() >= VOICE_GOOD) return "";
+  return `<article class="content-card warn" id="voiceTip"><b>💡 Giọng đọc trên thiết bị này là giọng cơ bản (nghe giống máy).</b>
+  <ul class="notes"><li><b>Máy tính:</b> mở trang bằng <b>Microsoft Edge</b> — có sẵn giọng “Nanami / Keita (Natural)” nghe gần như người thật, trang sẽ tự chọn. Chrome có giọng “Google 日本語”, khá hơn giọng mặc định.</li>
+  <li><b>iPhone/iPad:</b> Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói › Tiếng Nhật › tải giọng <b>Kyoko (Nâng cao)</b> hoặc <b>Otoya (Nâng cao)</b>, rồi mở lại trang.</li>
+  <li><b>Android:</b> cài/cập nhật “Speech Services by Google”, tải gói tiếng Nhật chất lượng cao.</li></ul>
+  <div class="inline-actions left"><button class="secondary-btn" data-voice-settings>🔊 Chọn giọng</button><button class="text-btn" id="voiceTipOff">Ẩn gợi ý này</button></div></article>`;
+}
 views.listening = (lv) => {
   lv = LEVELS.includes(lv) ? lv : ui.level; setLevel(lv);
   const list = R.listening[lv] || [];
   main(`${pageHead("LISTENING", "Nghe hiểu", "Bấm ▶ để nghe hội thoại (giọng đọc tiếng Nhật của trình duyệt), sau đó chọn đáp án. Kịch bản và bản dịch hiện sau khi trả lời.")}
   ${levelChips("data-listening", lv)}
   <div class="toolbar"><span class="muted">Tốc độ đọc:</span>${[0.7, 0.9, 1.1].map((r) => `<button class="chip ${tts.rate === r ? "active" : ""}" data-rate="${r}">${r === 0.7 ? "Chậm" : r === 0.9 ? "Vừa" : "Nhanh"}</button>`).join("")}<button class="chip" data-voice-settings>🔊 Giọng nam/nữ</button></div>
+  ${voiceTipCard()}
   <div id="lQuiz"></div>
+  ${realAudioCard(lv)}
   <article class="content-card"><p class="tiny muted">Âm thanh được tạo bằng công nghệ đọc văn bản (text-to-speech) của thiết bị, không phải bản ghi âm của người bản xứ. Trên iPhone/iPad nên dùng Safari; nếu không có tiếng, kiểm tra nút gạt im lặng.</p></article>`);
+  // danh sách giọng có thể tải chậm (Chrome/Edge) → vẽ lại gợi ý khi có
+  if (window.speechSynthesis && !tts.jaVoices().length) speechSynthesis.addEventListener("voiceschanged", () => { const t = $("#voiceTip"); if (t && tts.quality() >= VOICE_GOOD) t.remove(); }, { once: true });
   inlineQuestions($("#lQuiz"), list, 3, (q, qi) => `<div class="listening-panel"><b>${esc(q.title || "Bài " + (qi + 1))}</b><div class="inline-actions"><button class="primary-btn" data-play="${lv}:${qi}">▶ Nghe</button><button class="secondary-btn" data-stop>⏹ Dừng</button></div></div>`);
 };
 
@@ -827,6 +870,7 @@ views.exam = () => {
   const lv = JLPT.includes(ui.level) ? ui.level : "N5";
   const cust = customExams();
   main(`${pageHead("JLPT MOCK TEST", "Thi thử JLPT", "Làm bài theo cấu trúc các phần thi của JLPT, có đồng hồ đếm ngược từng phần, bảng chọn câu, đánh dấu câu cần xem lại, chấm điểm và giải thích bằng tiếng Việt.")}
+  ${voiceTipCard()}
   ${RUN && !RUN.finished ? `<article class="content-card warn"><b>Bạn đang làm dở: ${esc(RUN.title)}</b><div class="inline-actions left"><button class="primary-btn" data-exam-resume>Tiếp tục làm bài</button><button class="secondary-btn" data-exam-abandon>Hủy bài đang làm</button></div></article>` : ""}
   <article class="content-card"><h2>① Đề thi thử đầy đủ (theo cấu trúc đề thật)</h2>
   <p class="muted">Bố cục giống đề JLPT hiện hành: cùng các phần thi và thời gian, cùng thứ tự, tên và số câu của từng ${"問題"}, lời dẫn đề, đánh số câu, phần nghe chỉ phát 1 lần, câu 発話表現・即時応答 chỉ nghe lựa chọn. Chấm điểm theo 得点区分 với 合格点・基準点. Câu hỏi do Nihongo Pro tự biên soạn.</p>
@@ -1213,6 +1257,7 @@ function router() {
   fn(...args);
 }
 window.addEventListener("hashchange", router);
+document.addEventListener("click", (e) => { if (e.target.id === "voiceTipOff") { store.set("nihongoPro.voiceTipOff", true); $("#voiceTip")?.remove(); } });
 
 /* ---------- sự kiện chung (ủy quyền) ---------- */
 document.addEventListener("click", (e) => {
@@ -1270,7 +1315,7 @@ $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("#
 $("#globalSearch").addEventListener("submit", (e) => { e.preventDefault(); const v = $("#globalQ").value.trim(); if (v) go("#/dict/" + encodeURIComponent(v)); });
 
 /* API cho features.js */
-window.NP_API = { $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
+window.NP_API = { realAudioCard, voiceTipCard, $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
 
 /* ---------- khởi động ---------- */
 renderTopStats(); updateIdentity(); router(); cloud.init();

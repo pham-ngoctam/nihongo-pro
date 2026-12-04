@@ -237,6 +237,8 @@ function pageJa() {
    <a class="quick-card" href="#/eju/mock"><b>⏱ Thi thử phần Tiếng Nhật</b><small>Tính giờ, nghe 1 lần, điểm ước tính /200</small></a></section>
   ${D.jaTips.map(([h, sub, tips]) => card(`${esc(h)} <small class="muted">· ${esc(sub)}</small>`, `<ul class="notes">${tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`)).join("")}
   ${card("Nền tảng cần có", `<p>Đề tiếng Nhật EJU tương đương khoảng <b>N2 → N1</b>. Nếu chưa tới N2, hãy ưu tiên:</p><div class="toolbar"><a class="chip" href="#/grammar/N2/nhom">Ngữ pháp N2</a><a class="chip" href="#/grammar/N1/nhom">Ngữ pháp N1</a><a class="chip" href="#/reading/N2">Đọc hiểu N2</a><a class="chip" href="#/listening/N2">Nghe hiểu N2</a><a class="chip" href="#/vocab/N2">Từ vựng N2</a><a class="chip" href="#/text">Phân tích văn bản (dán bài đọc / chụp ảnh đề)</a></div>`)}
+  ${A.voiceTipCard()}
+  ${card("🎙️ Nghe giọng người thật cho EJU", `<ul class="notes"><li><a target="_blank" rel="noopener" href="https://www.jasso.go.jp/ryugaku/eju/index.html">JASSO — đề mẫu & sách đề thi các năm (日本留学試験 試験問題, có file nghe) ↗</a></li><li><a target="_blank" rel="noopener" href="https://www3.nhk.or.jp/news/">NHK ニュース ↗</a><br><small class="muted">Nghe tin thời sự tốc độ thật — gần với bài giảng 聴解.</small></li><li><a target="_blank" rel="noopener" href="https://www.jlpt.jp/samples/forlearners.html">Đề mẫu JLPT N2/N1 có file nghe ↗</a></li></ul>`)}
   <p class="tiny muted">Âm thanh dùng giọng đọc tiếng Nhật của thiết bị (không phải bản ghi âm thật). Đề thật có tốc độ nói tự nhiên — hãy luyện thêm bằng file nghe trong sách đề JASSO.</p>`);
 }
 
