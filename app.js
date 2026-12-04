@@ -137,11 +137,84 @@ DICT.forEach((d) => {
 const stemList = [...STEMS.values()].map((s) => ({ ...s, stem: s.stem || s.d.w.slice(0, -1) }));
 const stemByText = new Map(); stemList.forEach((s) => { if (!stemByText.has(s.stem)) stemByText.set(s.stem, []); stemByText.get(s.stem).push(s); });
 
+/* Số + lượng từ: 七時 → しちじ, 三本 → さんぼん, 何人 → なんにん, 一日中 → いちにちじゅう (từ điển đọc từng chữ sẽ sai) */
+const NUM = (() => {
+  const KD = { "〇": 0, "零": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9 };
+  const parse = (s) => {
+    s = s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[,，]/g, "");
+    if (/^\d+$/.test(s)) return +s;
+    let total = 0, sec = 0, cur = 0;
+    for (const c of s) {
+      if (c in KD) cur = KD[c];
+      else if (c === "十") { sec += (cur || 1) * 10; cur = 0; } else if (c === "百") { sec += (cur || 1) * 100; cur = 0; }
+      else if (c === "千") { sec += (cur || 1) * 1000; cur = 0; } else if (c === "万") { total += (sec + cur || 1) * 10000; sec = cur = 0; } else return null;
+    }
+    return total + sec + cur;
+  };
+  const D1 = ["", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう"];
+  const read = (n) => {
+    if (n === 0) return "ゼロ"; let o = "";
+    if (n >= 10000) { o += read(Math.floor(n / 10000)) + "まん"; n %= 10000; }
+    const th = Math.floor(n / 1000); n %= 1000; if (th) o += ({ 1: "", 3: "さん", 8: "はっ" }[th] ?? D1[th]) + (th === 3 ? "ぜん" : "せん");
+    const h = Math.floor(n / 100); n %= 100; if (h) o += { 1: "ひゃく", 3: "さんびゃく", 6: "ろっぴゃく", 8: "はっぴゃく" }[h] || D1[h] + "ひゃく";
+    const t = Math.floor(n / 10); n %= 10; if (t) o += (t === 1 ? "" : D1[t]) + "じゅう";
+    return o + D1[n];
+  };
+  const P = (a, b, c) => ({ 1: "いっ" + a, 3: "さん" + b, 6: "ろっ" + a, 8: "はっ" + a, 10: "じゅっ" + a, nan: "なん" + b });
+  const kg = { 1: "いっかげつ", 6: "ろっかげつ", 8: "はっかげつ", 10: "じゅっかげつ" };
+  const C = {
+    "本": ["ほん", P("ぽん", "ぼん")], "匹": ["ひき", P("ぴき", "びき")], "杯": ["はい", P("ぱい", "ばい")],
+    "分": ["ふん", { 1: "いっぷん", 3: "さんぷん", 4: "よんぷん", 6: "ろっぷん", 8: "はっぷん", 10: "じゅっぷん", nan: "なんぷん" }],
+    "冊": ["さつ", { 1: "いっさつ", 8: "はっさつ", 10: "じゅっさつ" }], "歳": ["さい", { 1: "いっさい", 8: "はっさい", 10: "じゅっさい", 20: "はたち" }], "才": ["さい", { 1: "いっさい", 8: "はっさい", 10: "じゅっさい" }],
+    "回": ["かい", { 1: "いっかい", 6: "ろっかい", 8: "はっかい", 10: "じゅっかい" }], "階": ["かい", { 1: "いっかい", 3: "さんがい", 6: "ろっかい", 8: "はっかい", 10: "じゅっかい", nan: "なんがい" }],
+    "個": ["こ", { 1: "いっこ", 6: "ろっこ", 8: "はっこ", 10: "じゅっこ" }], "軒": ["けん", { 1: "いっけん", 3: "さんげん", 6: "ろっけん", 8: "はっけん", 10: "じゅっけん", nan: "なんげん" }],
+    "足": ["そく", { 1: "いっそく", 3: "さんぞく", 8: "はっそく", 10: "じゅっそく", nan: "なんぞく" }], "週間": ["しゅうかん", { 1: "いっしゅうかん", 8: "はっしゅうかん", 10: "じゅっしゅうかん" }],
+    "時間": ["じかん", { 4: "よじかん", 7: "しちじかん", 9: "くじかん" }], "時半": ["じはん", { 4: "よじはん", 7: "しちじはん", 9: "くじはん" }], "時": ["じ", { 4: "よじ", 7: "しちじ", 9: "くじ" }],
+    "月": ["がつ", { 4: "しがつ", 7: "しちがつ", 9: "くがつ" }], "か月": ["かげつ", kg], "ヶ月": ["かげつ", kg], "カ月": ["かげつ", kg], "ヵ月": ["かげつ", kg],
+    "年間": ["ねんかん", { 4: "よねんかん" }], "年": ["ねん", { 4: "よねん" }], "円": ["えん", { 4: "よえん" }], "人": ["にん", { 1: "ひとり", 2: "ふたり", 4: "よにん" }],
+    "枚": ["まい", {}], "台": ["だい", {}], "番目": ["ばんめ", {}], "番": ["ばん", {}], "号": ["ごう", {}], "度": ["ど", {}], "点": ["てん", {}], "倍": ["ばい", {}], "名": ["めい", {}],
+    "日間": ["にちかん", {}], "曜日": ["ようび", {}], "件": ["けん", { 1: "いっけん", 8: "はっけん", 10: "じゅっけん" }],
+    "泊": ["はく", { 1: "いっぱく", 3: "さんぱく", 6: "ろっぱく", 8: "はっぱく", 10: "じゅっぱく", nan: "なんぱく" }],
+    "日": ["にち", { 1: "いちにち", 2: "ふつか", 3: "みっか", 4: "よっか", 5: "いつか", 6: "むいか", 7: "なのか", 8: "ようか", 9: "ここのか", 10: "とおか", 14: "じゅうよっか", 20: "はつか", 24: "にじゅうよっか" }],
+    "つ": ["", { 1: "ひとつ", 2: "ふたつ", 3: "みっつ", 4: "よっつ", 5: "いつつ", 6: "むっつ", 7: "ななつ", 8: "やっつ", 9: "ここのつ", 10: "とお", nan: "いくつ" }]
+  };
+  const keys = Object.keys(C).sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const RE = new RegExp(`([0-9０-９][0-9０-９,，]*|[〇一二三四五六七八九十百千万]+|何)(${keys.join("|")})(中)?`, "y");
+  const cread = (n, c, afterMonth) => {
+    const [base, sp] = C[c];
+    if (c === "日") { if (afterMonth && n === 1) return "ついたち"; if (sp[n] && (n <= 10 || n === 14 || n === 20 || n === 24)) return sp[n]; if (n > 10 && n % 10 === 4) return read(n - 4) + "よっか"; return read(n) + "にち"; }
+    if (c === "歳" && n === 20) return "はたち";
+    if (n <= 10) return sp[n] || read(n) + base;
+    const last = n % 10;
+    if (c === "人") return last === 4 ? read(n - 4) + "よにん" : read(n) + base;
+    if (last && sp[last]) return read(n - last) + sp[last];
+    if (!last && n % 100 && sp[10]) return read(n).slice(0, -3) + sp[10];
+    return read(n) + base;
+  };
+  // trả về { s, rs } nếu text[i…] là số + lượng từ
+  return (text, i) => {
+    RE.lastIndex = i; const m = RE.exec(text); if (!m) return null;
+    let [all, num, c, chu] = m; const nx = text[i + all.length] || "";
+    if (num === "十" && c === "分" && !chu && /[にな]|^で|^だ/.test(nx)) return null; // 十分（じゅうぶん）= đủ
+    if (c === "つ" && !/^[一二三四五六七八九十何]$/.test(num)) return null;
+    if (chu && !["日", "年", "週間", "時間", "日間"].includes(c)) { all = all.slice(0, -1); chu = ""; }
+    let rs;
+    if (num === "何") rs = c === "つ" ? "いくつ" : (C[c][1].nan || "なん" + C[c][0]);
+    else { const n = parse(num); if (n === null) return null; rs = cread(n, c, text[i - 1] === "月"); }
+    if (!hasKanji(all)) return null;
+    return { s: all, rs: rs + (chu ? "じゅう" : "") };
+  };
+})();
 function analyze(text) {
   const out = []; let i = 0; let plain = "";
   const flush = () => { if (plain) { out.push({ t: "plain", s: plain }); plain = ""; } };
   while (i < text.length) {
     let hit = null;
+    const nm = NUM(text, i);
+    if (nm) { // ưu tiên từ điển nếu có từ dài hơn (三日月, 八百屋…)
+      let longer = false; for (let len = Math.min(MAXLEN, text.length - i); len > nm.s.length; len--) if (SURFACE.has(text.substr(i, len))) { longer = true; break; }
+      if (!longer) { flush(); out.push({ t: "num", s: nm.s, rs: nm.rs }); i += nm.s.length; continue; }
+    }
     for (let len = Math.min(MAXLEN, text.length - i); len >= 1; len--) {
       const s = text.substr(i, len);
       if (SURFACE.has(s) && (len > 1 || hasKanji(s))) { hit = { t: "word", s, d: SURFACE.get(s), rs: SURFACE.get(s).r.split(/[／;、]\s*/)[0].replace(/^～/, "") }; break; }
@@ -171,6 +244,7 @@ function ruby(surface, reading) {
 function furiganaHTML(text) {
   return analyze(text).map((tk) => {
     if (tk.t === "word") return `<span class="tk" data-word="${esc(tk.d.id)}">${ruby(tk.s, tk.rs)}</span>`;
+    if (tk.t === "num") return `<span class="tk">${ruby(tk.s, tk.rs)}</span>`;
     if (tk.t === "kanji") return `<span class="tk kj" data-kanji="${esc(tk.s)}" title="${esc(tk.k.hv)} — ${esc(tk.k.m)}">${esc(tk.s)}</span>`;
     return esc(tk.s);
   }).join("");
