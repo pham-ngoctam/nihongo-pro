@@ -230,10 +230,14 @@ const FEMALE_RE = /haruka|ayumi|sayaka|nanami|kyoko|o-ren|mizuki|aoi|mayu|shiori
 const isMaleSpk = (w) => /^(男|父|息子|兄|弟|夫|店長男)/.test(w);
 const isFemaleSpk = (w) => /^(女|母|娘|姉|妹|妻)/.test(w);
 /* Chấm chất lượng giọng: giọng thần kinh (Edge “Natural/Online”), giọng Premium/Enhanced của Apple, Google > giọng cơ bản */
+/* iPhone trả về 2 giọng cùng tên “Kyoko” (thường & Nâng cao) — phân biệt bằng voiceURI */
+const isHQApple = (v) => /\.(enhanced|premium)\./i.test(v.voiceURI || "");
+const voiceLabel = (v) => v.name + (isHQApple(v) && !/nâng cao|enhanced|premium/i.test(v.name) ? " (Nâng cao)" : "");
 function voiceScore(v) {
   const n = v.name + " " + v.voiceURI; let s = 0;
   if (/natural|neural/i.test(n)) s += 100; else if (/online/i.test(n)) s += 90;
-  if (/premium|enhanced|プレミアム|拡張/i.test(n)) s += 80;
+  if (/premium|enhanced|プレミアム|拡張|nâng cao|cao cấp/i.test(n)) s += 80; // iPhone/Mac: “(Nâng cao)”, voiceURI ...voice.enhanced/premium...
+  if (/eloquence/i.test(n)) s -= 30; // giọng Eloquence của Apple: rất giống máy
   if (/siri/i.test(n)) s += 70;
   if (/google/i.test(n)) s += 60;
   if (/ja[-_]JP/i.test(v.lang)) s += 2; if (v.default) s += 1;
@@ -249,7 +253,7 @@ const tts = {
   // trả về { voice, distinct } cho giới tính g ("m" | "f")
   voiceFor(g) {
     const js = tts.jaVoices(); if (!js.length) return { voice: null, distinct: false };
-    const byName = (n) => n && js.find((v) => v.name === n);
+    const byName = (n) => n && (js.find((v) => v.voiceURI === n) || js.find((v) => v.name === n));
     const best = js.slice().sort((a, b) => voiceScore(b) - voiceScore(a));
     const m = byName(tts.pref.m) || best.find((v) => MALE_RE.test(v.name + " " + v.voiceURI));
     const f = byName(tts.pref.f) || best.find((v) => FEMALE_RE.test(v.name + " " + v.voiceURI) && v !== m) || best.find((v) => v !== m);
@@ -283,7 +287,7 @@ const tts = {
 if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => { }; }
 function voiceSettings() {
   const js = tts.jaVoices();
-  const opts = (sel) => `<option value="">Tự động</option>${js.slice().sort((a, b) => voiceScore(b) - voiceScore(a)).map((v) => `<option value="${esc(v.name)}" ${v.name === sel ? "selected" : ""}>${voiceScore(v) >= VOICE_GOOD ? "⭐ " : ""}${esc(v.name)}</option>`).join("")}`;
+  const opts = (sel) => `<option value="">Tự động</option>${js.slice().sort((a, b) => voiceScore(b) - voiceScore(a)).map((v) => `<option value="${esc(v.voiceURI || v.name)}" ${(v.voiceURI || v.name) === sel || (v.name === sel && !js.some((x) => x.voiceURI === sel)) ? "selected" : ""}>${voiceScore(v) >= VOICE_GOOD ? "⭐ " : ""}${esc(voiceLabel(v))}</option>`).join("")}`;
   const auto = tts.voiceFor("m");
   openModal(`<h2>Giọng đọc</h2>
   <p class="muted tiny">Thiết bị này có <b>${js.length}</b> giọng tiếng Nhật. ${!js.length ? "Không tìm thấy giọng tiếng Nhật — hãy cài thêm theo mẹo bên dưới." : auto.distinct ? "Đang dùng 2 giọng khác nhau cho nam và nữ." : js.length > 1 ? "Chưa nhận ra giọng nam/nữ — hãy chọn thử bên dưới." : "Chỉ có 1 giọng nên nam/nữ được phân biệt bằng cao độ (trầm/cao)."}</p>
