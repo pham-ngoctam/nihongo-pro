@@ -4,12 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e7653">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Nihongo Pro">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="description" content="Học tiếng Nhật từ bảng chữ cái đến JLPT N1: tra từ, phân tích văn bản, ngữ pháp, đọc – nghe hiểu và thi thử JLPT, giải thích bằng tiếng Việt.">
   <title>Nihongo Pro — Từ bảng chữ cái đến JLPT N1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="styles.css?v=20261205d">
+  <link rel="stylesheet" href="styles.css?v=20261205e">
 </head>
 <body>
   <header class="topbar">
@@ -50,6 +57,7 @@
         <a class="nav-item" href="#/progress">📈 <span>Tiến độ cá nhân</span></a>
         <a class="nav-item" href="#/profiles">👥 <span>Hồ sơ & đồng bộ</span></a>
         <a class="nav-item" href="#/sync">📱 <span>Đồng bộ thiết bị</span></a>
+        <a class="nav-item" href="#/app">📲 <span>Cài ứng dụng & offline</span></a>
       </nav>
     </aside>
     <div class="scrim" id="scrim" hidden></div>
@@ -63,44 +71,45 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <noscript>Trang cần bật JavaScript để hoạt động.</noscript>
-  <script src="config.js?v=20261205d"></script>
-  <script src="content.js?v=20261205d"></script>
-  <script src="grammar-extra.js?v=20261205d"></script>
-  <script src="grammar-n3.js?v=20261205d"></script>
-  <script src="grammar-n2.js?v=20261205d"></script>
-  <script src="grammar-n1.js?v=20261205d"></script>
-  <script src="grammar-more.js?v=20261205d"></script>
-  <script src="grammar-more2.js?v=20261205d"></script>
-  <script src="grammar-groups.js?v=20261205d"></script>
-  <script src="vocab.js?v=20261205d"></script>
-  <script src="kanji.js?v=20261205d"></script>
-  <script src="kanji-extra.js?v=20261205d"></script>
-  <script src="reading.js?v=20261205d"></script>
-  <script src="reading-extra.js?v=20261205d"></script>
-  <script src="exam.js?v=20261205d"></script>
-  <script src="exams-full.js?v=20261205d"></script>
-  <script src="exams-full-n4.js?v=20261205d"></script>
-  <script src="exams-full-n3.js?v=20261205d"></script>
-  <script src="exams-full-n2.js?v=20261205d"></script>
-  <script src="exams-full-n1.js?v=20261205d"></script>
-  <script src="exams-full-n5-2.js?v=20261205d"></script>
-  <script src="exams-full-n4-2.js?v=20261205d"></script>
-  <script src="exams-full-n3-2.js?v=20261205d"></script>
-  <script src="exams-full-n2-2.js?v=20261205d"></script>
-  <script src="exams-full-n1-2.js?v=20261205d"></script>
-  <script src="exams-full-n5-3.js?v=20261205d"></script>
-  <script src="exams-full-n4-3.js?v=20261205d"></script>
-  <script src="exams-full-n3-3.js?v=20261205d"></script>
-  <script src="exams-full-n2-3.js?v=20261205d"></script>
-  <script src="exams-full-n1-3.js?v=20261205d"></script>
-  <script src="ocr.js?v=20261205d"></script>
-  <script src="audio/index.js?v=20261205d"></script>
-<script src="app.js?v=20261205d"></script>
-  <script src="features.js?v=20261205d"></script>
-  <script src="eju-data.js?v=20261205d"></script>
-  <script src="eju-ja.js?v=20261205d"></script>
-  <script src="eju-subjects.js?v=20261205d"></script>
-  <script src="eju-terms.js?v=20261205d"></script>
-  <script src="eju.js?v=20261205d"></script>
+  <script src="config.js?v=20261205e"></script>
+  <script src="content.js?v=20261205e"></script>
+  <script src="grammar-extra.js?v=20261205e"></script>
+  <script src="grammar-n3.js?v=20261205e"></script>
+  <script src="grammar-n2.js?v=20261205e"></script>
+  <script src="grammar-n1.js?v=20261205e"></script>
+  <script src="grammar-more.js?v=20261205e"></script>
+  <script src="grammar-more2.js?v=20261205e"></script>
+  <script src="grammar-groups.js?v=20261205e"></script>
+  <script src="vocab.js?v=20261205e"></script>
+  <script src="kanji.js?v=20261205e"></script>
+  <script src="kanji-extra.js?v=20261205e"></script>
+  <script src="reading.js?v=20261205e"></script>
+  <script src="reading-extra.js?v=20261205e"></script>
+  <script src="exam.js?v=20261205e"></script>
+  <script src="exams-full.js?v=20261205e"></script>
+  <script src="exams-full-n4.js?v=20261205e"></script>
+  <script src="exams-full-n3.js?v=20261205e"></script>
+  <script src="exams-full-n2.js?v=20261205e"></script>
+  <script src="exams-full-n1.js?v=20261205e"></script>
+  <script src="exams-full-n5-2.js?v=20261205e"></script>
+  <script src="exams-full-n4-2.js?v=20261205e"></script>
+  <script src="exams-full-n3-2.js?v=20261205e"></script>
+  <script src="exams-full-n2-2.js?v=20261205e"></script>
+  <script src="exams-full-n1-2.js?v=20261205e"></script>
+  <script src="exams-full-n5-3.js?v=20261205e"></script>
+  <script src="exams-full-n4-3.js?v=20261205e"></script>
+  <script src="exams-full-n3-3.js?v=20261205e"></script>
+  <script src="exams-full-n2-3.js?v=20261205e"></script>
+  <script src="exams-full-n1-3.js?v=20261205e"></script>
+  <script src="ocr.js?v=20261205e"></script>
+  <script src="audio/index.js?v=20261205e"></script>
+<script src="app.js?v=20261205e"></script>
+  <script src="features.js?v=20261205e"></script>
+  <script src="eju-data.js?v=20261205e"></script>
+  <script src="eju-ja.js?v=20261205e"></script>
+  <script src="eju-subjects.js?v=20261205e"></script>
+  <script src="eju-terms.js?v=20261205e"></script>
+  <script src="eju.js?v=20261205e"></script>
+  <script src="pwa.js?v=20261205e"></script>
 </body>
 </html>
