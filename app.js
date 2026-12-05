@@ -525,11 +525,52 @@ views.kana = () => {
    <li><b>ん</b> là một âm tiết riêng: しんぶん (shi-n-bu-n).</li>
    <li>Trợ từ は đọc “wa”, へ đọc “e”, を đọc “o”.</li></ul></article>`);
 };
-views.kanaquiz = () => {
-  const T = KANA[ui.kanaType], pool = [...T.basic, ...T.daku].filter(([k]) => k);
-  const qs = sample(pool, 10).map(([k, r]) => ({ q: `<span class="jp-big">${k}</span>`, c: [r, ...sample([...new Set(pool.filter((x) => x[1] !== r).map((x) => x[1]))], 3)], a: 0, ex: `${k} = ${r}`, say: k, html: true }));
-  runQuiz({ title: `Kiểm tra ${ui.kanaType === "hiragana" ? "Hiragana" : "Katakana"}`, back: "#/kana", qs, xp: 1, tag: "kana" });
+/* Kiểm tra nhanh bảng chữ cái: chọn nhóm (cơ bản / âm đục / âm ghép / tất cả) và số câu; 3 dạng câu hỏi */
+const KQ_GROUPS = [["all", "Tất cả", "Trộn đều cơ bản, âm đục, âm ghép"], ["basic", "Âm cơ bản", "あ → ん"], ["daku", "Âm đục ゛ ゜", "が, ざ, だ, ば, ぱ…"], ["yoon", "Âm ghép", "きゃ, しゅ, ちょ, ぎゃ…"]];
+let kqN = store.get("nihongoPro.kqN", 40);
+function kanaQuestions(type, group, n) {
+  const T = KANA[type], ok = (x) => x[0];
+  const G = { basic: T.basic.filter(ok), daku: T.daku.filter(ok), yoon: [...T.yoon, ...(T.extra || [])].filter(ok) };
+  let picks;
+  if (group === "all") { // ~40% cơ bản, 30% âm đục, 30% âm ghép
+    const nb = Math.round(n * 0.4), nd = Math.round(n * 0.3), ny = n - nb - nd;
+    const take = (arr, m) => Array.from({ length: Math.ceil(m / arr.length) }, () => shuffle(arr.slice())).flat().slice(0, m).map((x) => [x, arr]);
+    picks = shuffle([...take(G.basic, nb), ...take(G.daku, nd), ...take(G.yoon, ny)]);
+  } else {
+    const arr = G[group]; picks = Array.from({ length: Math.ceil(n / arr.length) }, () => shuffle(arr.slice())).flat().slice(0, n).map((x) => [x, arr]);
+  }
+  const all = [...G.basic, ...G.daku, ...G.yoon];
+  // đáp án nhiễu: ưu tiên cùng nhóm + chữ dễ nhầm (か↔が, きゃ↔きゅ, cùng hàng/cùng nguyên âm)
+  const confus = ([k, r], arr) => {
+    const near = all.filter((x) => x[1] !== r && x[0] !== k && (x[1][0] === r[0] || x[1].slice(-1) === r.slice(-1) || x[0][0] === k[0]));
+    const same = arr.filter((x) => x[1] !== r && x[0] !== k);
+    const snd = (x) => /^[をヲ]$/.test(x[0]) ? "o" : x[1]; // を đọc như お → không để chung một câu
+    const out = []; const seenR = new Set([r, snd([k, r])]);
+    for (const x of [...shuffle(near), ...shuffle(same), ...shuffle(all)]) { if (seenR.has(x[1]) || seenR.has(snd(x))) continue; seenR.add(x[1]); seenR.add(snd(x)); out.push(x); if (out.length === 3) break; }
+    return out;
+  };
+  return picks.map(([[k, r], arr], i) => {
+    const ds = confus([k, r], arr), t = i % 3;
+    if (t === 1) return { q: `Chữ nào đọc là “<b>${esc(r)}</b>”?`, c: [k, ...ds.map((x) => x[0])], a: 0, ex: `${k} = ${r}`, say: k, html: true, big: true };
+    if (t === 2) return { q: `🎧 Nghe và chọn chữ đúng`, c: [k, ...ds.map((x) => x[0])], a: 0, ex: `${k} = ${r}`, say: k, autoSay: true, html: true, big: true };
+    return { q: `<span class="jp-big">${k}</span> đọc là?`, c: [r, ...ds.map((x) => x[1])], a: 0, ex: `${k} = ${r}`, say: k, html: true };
+  });
+}
+views.kanaquiz = (group, n) => {
+  if (group && KQ_GROUPS.some((g) => g[0] === group)) {
+    n = Math.min(100, Math.max(10, +n || kqN));
+    const name = ui.kanaType === "hiragana" ? "Hiragana" : "Katakana";
+    return runQuiz({ title: `Kiểm tra ${name} · ${KQ_GROUPS.find((g) => g[0] === group)[1]}`, back: "#/kanaquiz", qs: kanaQuestions(ui.kanaType, group, n), xp: 1, tag: `kana-${ui.kanaType}-${group}` });
+  }
+  main(`<a class="text-btn" href="#/kana">← Bảng chữ cái</a>${pageHead("KANA QUIZ", "Kiểm tra nhanh bảng chữ cái", "3 dạng câu: nhìn chữ → cách đọc, cách đọc → chữ, và nghe → chọn chữ. Đáp án nhiễu là các chữ dễ nhầm.")}
+  <div class="toolbar"><button class="chip ${ui.kanaType === "hiragana" ? "active" : ""}" data-kqtype="hiragana">ひらがな Hiragana</button><button class="chip ${ui.kanaType === "katakana" ? "active" : ""}" data-kqtype="katakana">カタカナ Katakana</button></div>
+  <div class="toolbar"><span class="muted">Số câu:</span>${[30, 40, 50].map((m) => `<button class="chip ${kqN === m ? "active" : ""}" data-kqn="${m}">${m}</button>`).join("")}</div>
+  <section class="quick-grid">${KQ_GROUPS.map(([g, t, d]) => `<a class="quick-card" href="#/kanaquiz/${g}" data-kqgo="${g}"><b>${t}</b><small>${d}</small></a>`).join("")}</section>`);
 };
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-kqtype]"); if (t) { ui.kanaType = t.dataset.kqtype; views.kanaquiz(); return; }
+  const m = e.target.closest("[data-kqn]"); if (m) { kqN = +m.dataset.kqn; store.set("nihongoPro.kqN", kqN); $$("[data-kqn]").forEach((x) => x.classList.toggle("active", x === m)); }
+});
 
 /* Lộ trình */
 const unitTitle = (d) => d.grammar.length ? d.grammar.map((x) => esc(x[0])).join(" ／ ") : `Từ vựng ${esc(d.vocab[0] ? d.vocab[0][0] : "")} … ${esc(d.vocab.length ? d.vocab[d.vocab.length - 1][0] : "")}`;
@@ -996,7 +1037,7 @@ function runQuiz({ title, back, qs, xp, tag, onFinish }) {
     main(`<a class="text-btn" href="${back}">← Thoát</a>${pageHead(`CÂU ${i + 1}/${items.length}`, title, "")}
     <div class="progress-track"><div class="progress-fill" style="width:${i / items.length * 100}%"></div></div>
     <article class="study-card"><div class="q-text">${q.html ? q.q : esc(q.q)} ${q.say ? speakBtn(q.say) : ""}</div>
-    ${q.order.map((ci) => `<button class="quiz-option" data-ci="${ci}">${esc(q.c[ci])}</button>`).join("")}<div class="explain" hidden></div>
+    ${q.order.map((ci) => `<button class="quiz-option ${q.big ? "jp big-opt" : ""}" data-ci="${ci}">${esc(q.c[ci])}</button>`).join("")}<div class="explain" hidden></div>
     <button class="primary-btn full" id="qNext" hidden>${i + 1 < items.length ? "Câu tiếp →" : "Xem kết quả"}</button></article>`);
     $(".study-card").addEventListener("click", (e) => {
       const b = e.target.closest(".quiz-option"); if (!b || answered) return; answered = true;

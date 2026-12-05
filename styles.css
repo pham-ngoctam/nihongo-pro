@@ -429,3 +429,4 @@ button.quick-card{text-align:left;font:inherit;cursor:pointer}
 .vocab-table .jp-cell .rd+.rd{font-size:.8em;color:var(--muted);margin-top:2px}
 @media (max-width:600px){.vocab-table td:has(.en-tag),.vocab-table .read-cell+td{min-width:7.5em}}
 .voice-diag ul{list-style:none;padding:0;margin:8px 0}.voice-diag li{padding:4px 0;border-bottom:1px solid #eef4f0;word-break:break-all}
+.quiz-option.big-opt{font-size:1.6em;font-family:var(--jp)}
