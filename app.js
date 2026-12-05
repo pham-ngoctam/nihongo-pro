@@ -546,7 +546,7 @@ views.lesson = (lv, u) => {
 views.lessonquiz = (lv, u) => {
   u = +u; const d = unitData(lv, u); if (!d.vocab.length) return go("#/path");
   const allV = C.vocab[lv], allG = LEVELS.flatMap((l) => C.grammar[l]);
-  const vq = sample(d.vocab, Math.min(6 - Math.min(2, d.grammar.length), d.vocab.length)).map((w, i) => i % 2 ? vocabQ(w, allV, "read") : vocabQ(w, allV, "mean"));
+  const vq = sample(d.vocab, Math.min(6 - Math.min(2, d.grammar.length), d.vocab.length)).map((w, i) => vocabQ(w, allV, i % 2 && hasKanji(w[0]) ? "read" : "mean"));
   const gq = d.grammar.map((g) => grammarQ(g, allG));
   const qs = [...vq, ...gq].slice(0, 6);
   runQuiz({ title: `${lv} · Bài ${u + 1} — Kiểm tra`, back: `#/lesson/${lv}/${u}`, qs, xp: 2, tag: `lesson ${lv}:${u}`,
@@ -869,7 +869,7 @@ function srsSession(queue) {
     if (i >= queue.length) { box.innerHTML = `<article class="content-card"><h2>Xong lượt ôn! 🎉</h2><p>Bạn đã ôn ${queue.length} thẻ.</p><a class="primary-btn" href="#/review">Làm mới</a></article>`; return; }
     const d = wordById[queue[i]];
     box.innerHTML = `<article class="study-card flash"><small class="muted">${i + 1}/${queue.length}</small><div class="flash-front jp">${esc(d.w)}</div>
-    ${flipped ? `<div class="flash-back"><p class="jp-inline">${esc(d.r)} ${speakBtn(d.w)}</p><p><b>${meanHTML(d.m)}</b></p></div>
+    ${flipped ? `<div class="flash-back"><p class="jp-inline">${hasKanji(d.w) && d.r !== d.w ? esc(d.r) : ""} ${speakBtn(d.w)}</p><p><b>${meanHTML(d.m)}</b></p></div>
     <div class="srs-actions"><button class="srs-btn again" data-srs="0">Quên</button><button class="srs-btn hard" data-srs="1">Khó</button><button class="srs-btn good" data-srs="2">Nhớ</button><button class="srs-btn easy" data-srs="3">Dễ</button></div>`
       : `<button class="primary-btn full" data-flip>Hiện đáp án</button>`}</article>`;
   };
@@ -886,18 +886,22 @@ function srsSession(queue) {
 }
 
 /* Luyện tập trắc nghiệm */
+// "từ（cách đọc）" — bỏ phần cách đọc khi từ vốn viết bằng kana (あなた（あなた）)
+const wr = (w, r) => !r || r === w || !hasKanji(w) ? w : `${w}（${r}）`;
 function vocabQ(w, pool, mode) {
   const [word, reading, mean] = w;
+  // hỏi cách đọc chỉ có nghĩa khi từ có chữ Hán; từ kana/katakana → hỏi nghĩa
+  if (mode === "read" && !hasKanji(word)) mode = "mean";
   if (mode === "read") {
-    const others = pool.filter((x) => x[1] !== reading && x[0] !== word).map((x) => x[1]);
-    return { q: `Cách đọc của <span class="jp-big">${esc(word)}</span> là?`, c: [reading, ...sample([...new Set(others)], 3)], a: 0, ex: `${word}（${reading}）: ${mean}`, say: word, html: true };
+    const others = pool.filter((x) => x[1] !== reading && x[0] !== word && hasKanji(x[0])).map((x) => x[1]);
+    return { q: `Cách đọc của <span class="jp-big">${esc(word)}</span> là?`, c: [reading, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: word, html: true };
   }
   if (mode === "jp") {
     const others = pool.filter((x) => x[2] !== mean && x[0] !== word).map((x) => x[0]);
-    return { q: `Từ nào có nghĩa “${esc(mean)}”?`, c: [word, ...sample([...new Set(others)], 3)], a: 0, ex: `${word}（${reading}）: ${mean}`, html: true };
+    return { q: `Từ nào có nghĩa “${esc(mean)}”?`, c: [word, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, html: true };
   }
   const others = pool.filter((x) => x[2] !== mean && x[0] !== word).map((x) => x[2]);
-  return { q: `<span class="jp-big">${esc(word)}</span> <small class="muted">(${esc(reading)})</small> nghĩa là?`, c: [mean, ...sample([...new Set(others)], 3)], a: 0, ex: `${word}（${reading}）: ${mean}`, say: word, html: true };
+  return { q: `<span class="jp-big">${esc(word)}</span>${hasKanji(word) && reading && reading !== word ? ` <small class="muted">(${esc(reading)})</small>` : ""} nghĩa là?`, c: [mean, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: word, html: true };
 }
 function grammarQ(g, pool) {
   if (Math.random() < 0.5) {
@@ -913,7 +917,7 @@ views.quiz = (lv, type) => {
     const allPool = C.vocab[lv] || [], viPool = allPool.filter((w) => isVi(w[2]));
     const pool = type === "read" || viPool.length < 40 ? allPool : viPool;
     let qs = [];
-    if (type === "mean" || type === "read" || type === "jp") qs = sample(pool, 10).map((w) => vocabQ(w, pool, type));
+    if (type === "mean" || type === "read" || type === "jp") qs = sample(type === "read" ? pool.filter((w) => hasKanji(w[0])) : pool, 10).map((w) => vocabQ(w, pool, type));
     else if (type === "grammar") qs = sample(C.grammar[lv], 10).map((g) => grammarQ(g, C.grammar[lv]));
     else if (type === "kanji" && K[lv] && K[lv].length) { const kp = K[lv]; qs = sample(kp, 10).map((k) => ({ q: `Âm Hán Việt của <span class="jp-big">${k[0]}</span>?`, c: [k[1], ...sample([...new Set(kp.filter((x) => x[1] !== k[1]).map((x) => x[1]))], 3)], a: 0, ex: `${k[0]}: ${k[1]} — ${k[4]}. On: ${k[2]}; Kun: ${k[3] || "—"}`, html: true })); }
     if (qs.length) return runQuiz({ title: `Luyện tập ${lv === "START" ? "Nhập môn" : lv}`, back: "#/quiz", qs, xp: 2, tag: `${lv}-${type}` });

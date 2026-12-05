@@ -338,12 +338,13 @@ function pageTerms(key) {
 }
 function termQuiz(key, mode) {
   const T = D.terms[key]; if (!T) return pageTerms();
-  const L = T.list, pick = sample(L, Math.min(10, L.length));
+  const hasK = (s) => /[\u3400-\u9fff々]/.test(s), wr = (w, r) => !r || r === w || !hasK(w) ? w : `${w}（${r}）`;
+  const L = T.list, src = mode === "read" ? L.filter((x) => hasK(x[0])) : L, pick = sample(src, Math.min(10, src.length));
   const items = pick.map(([w, r, m]) => {
     const others = (f, v) => sample([...new Set(L.map(f).filter((x) => x !== v))], 3);
-    if (mode === "jp") return norm({ q: `「${m}」は日本語で？`, c: [w, ...others((x) => x[0], w)], a: 0, ex: `${w}（${r}）: ${m}` });
-    if (mode === "read") return norm({ q: `${w} の読み方は？`, c: [r, ...others((x) => x[1], r)], a: 0, ex: `${w}（${r}）: ${m}` });
-    return norm({ q: `${w}（${r}）の意味は？`, c: [m, ...others((x) => x[2], m)], a: 0, ex: `${w}（${r}）: ${m}` });
+    if (mode === "jp") return norm({ q: `「${m}」は日本語で？`, c: [w, ...others((x) => x[0], w)], a: 0, ex: `${wr(w, r)}: ${m}` });
+    if (mode === "read") return norm({ q: `${w} の読み方は？`, c: [r, ...sample([...new Set(src.map((x) => x[1]).filter((x) => x !== r))], 3)], a: 0, ex: `${wr(w, r)}: ${m}` });
+    return norm({ q: `${wr(w, r)}の意味は？`, c: [m, ...others((x) => x[2], m)], a: 0, ex: `${wr(w, r)}: ${m}` });
   });
   practice({ title: "Thuật ngữ · " + T.name, back: "#/eju/terms/" + key, items, tag: "EJU-term-" + key });
 }
