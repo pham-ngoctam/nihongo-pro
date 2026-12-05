@@ -322,7 +322,16 @@ const VOICE_GOOD = 60;
 const cyrb53 = (str, seed = 0) => { let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed; for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909); return 4294967296 * (2097151 & h2) + (h1 >>> 0); };
 let AUDIO_SET = null;
 const audioSet = () => AUDIO_SET || (window.NP_AUDIO ? (AUDIO_SET = new Set(String(window.NP_AUDIO).split(" "))) : new Set());
-const clipURL = (g, text) => { const h = cyrb53(g + "|" + text).toString(36); return audioSet().has(h) ? "audio/" + h + ".mp3" : null; };
+const sayR = (r, w) => { const x = String(r || "").split(/\s*[;；、／]\s*/)[0].replace(/[～〜]/g, "").replace(/[（(][^）)]*[）)]/g, "").trim(); return x || String(w || "").split(/\s*[;；]\s*/)[0]; };
+// file từ vựng/câu lẻ (khóa "w") nằm ở audio/w/, danh sách tải sau (audio/w/index.js) để trang mở nhanh
+let AUDIO_W = null;
+const audioW = () => AUDIO_W || (window.NP_AUDIO_W ? (AUDIO_W = new Set(String(window.NP_AUDIO_W).split(" "))) : null);
+const clipURL = (g, text) => {
+  const h = cyrb53(g + "|" + text).toString(36);
+  if (g === "w") { const w = audioW(); return w && w.has(h) ? "audio/w/" + h + ".mp3" : null; }
+  return audioSet().has(h) ? "audio/" + h + ".mp3" : null;
+};
+setTimeout(() => { const el = document.createElement("script"); el.src = "audio/w/index.js?v=" + (($("script[src*='app.js']")?.src.split("v=")[1]) || ""); el.async = true; document.head.appendChild(el); }, 0);
 const tts = {
   rate: store.get("nihongoPro.rate", 0.9),
   pref: store.get("nihongoPro.voices", { m: "", f: "" }),
@@ -345,6 +354,15 @@ const tts = {
   },
   stop() { tts._run++; if (tts._a) { try { tts._a.pause(); } catch (e) { } } if (window.speechSynthesis) speechSynthesis.cancel(); },
   say(text, opt = {}) {
+    const url = tts.natural && !opt.voice && !opt.pitch ? clipURL("w", String(text).trim()) : null;
+    if (url) {
+      const a = tts._a || (tts._a = new Audio()); let fin = false;
+      const end = (fb) => { if (fin) return; fin = true; a.onended = a.onerror = null; if (fb) { tts.say(text, { ...opt, pitch: 1 }); return; } if (opt.onend) opt.onend(); };
+      a.onended = () => end(false); a.onerror = () => end(true);
+      a.src = url; a.playbackRate = Math.min(2, Math.max(0.5, tts.rate / 0.9));
+      const pr = a.play(); if (pr && pr.catch) pr.catch(() => end(true));
+      return;
+    }
     if (!window.speechSynthesis) { toast("Trình duyệt này không hỗ trợ đọc tiếng Nhật."); return; }
     const u = new SpeechSynthesisUtterance(String(text).replace(/[＿★（）()]/g, " "));
     u.lang = "ja-JP"; const v = opt.voice || tts.voice(); if (v) u.voice = v;
@@ -408,8 +426,8 @@ function voiceSettings() {
   const auto = tts.voiceFor("m");
   const names = new Set(js.map((v) => v.name)).size;
   openModal(`<h2>Giọng đọc</h2>
-  <label class="field"><input type="checkbox" data-natural ${tts.natural ? "checked" : ""}> 🎙 Dùng <b>giọng người thật</b> cho bài nghe & đề thi (nam: Keita, nữ: Nanami — âm thanh tạo sẵn, nghe giống nhau trên mọi máy)</label> <button class="secondary-btn" data-voice-test="nat">▶ Nghe thử</button>
-  <p class="tiny muted">Các phần khác (đọc từ vựng, câu ví dụ, văn bản bạn nhập) vẫn dùng giọng của thiết bị bên dưới.</p>
+  <label class="field"><input type="checkbox" data-natural ${tts.natural ? "checked" : ""}> 🎙 Dùng <b>giọng người thật</b> (nam: Keita, nữ: Nanami — âm thanh tạo sẵn, nghe giống nhau trên mọi máy)</label> <button class="secondary-btn" data-voice-test="nat">▶ Nghe thử</button>
+  <p class="tiny muted">Áp dụng cho bài nghe, đề thi, từ vựng, câu ví dụ, bài đọc, bảng chữ cái và từ điển. Chỉ văn bản bạn tự nhập ở “Phân tích văn bản” và từ hiếm trong từ điển dùng giọng của thiết bị bên dưới.</p>
   <p class="muted tiny">Thiết bị này có <b>${js.length}</b> giọng tiếng Nhật. ${!js.length ? "Không tìm thấy giọng tiếng Nhật — hãy cài thêm theo mẹo bên dưới." : auto.distinct ? "Đang dùng 2 giọng khác nhau cho nam và nữ." : names > 1 ? "Chưa nhận ra giọng nam/nữ — hãy chọn thử bên dưới." : `Trình duyệt chỉ cho dùng 1 giọng (${esc(js[0].name)}) nên lời nhân vật nam được đọc bằng giọng này hạ trầm xuống. Chỉnh độ trầm ở thanh bên dưới.`}</p>
   ${js.length ? `<label class="field">Giọng nam <select data-voice-pick="m">${opts(tts.pref.m)}</select></label> <button class="secondary-btn" data-voice-test="m">▶ Nghe thử</button>
   <label class="field">Giọng nữ <select data-voice-pick="f">${opts(tts.pref.f)}</select></label> <button class="secondary-btn" data-voice-test="f">▶ Nghe thử</button>` : ""}
@@ -562,7 +580,7 @@ views.lessonquiz = (lv, u) => {
 const readHTML = (r) => String(r || "").split(/\s*;\s*/).map((x) => `<span class="rd">${esc(x)}</span>`).join("");
 function vocabRow(w) {
   const id = w[0] + "|" + w[1], known = P.known.includes(id);
-  return `<tr><td class="jp-cell">${readHTML(w[0])}</td><td class="read-cell">${readHTML(w[1])}</td><td>${meanHTML(w[2])}</td><td class="nowrap">${speakBtn(w[0])}<button class="icon-btn sm ${known ? "on" : ""}" data-known="${esc(id)}" aria-label="Đánh dấu đã thuộc" title="Đã thuộc">${known ? "✓" : "☆"}</button></td></tr>`;
+  return `<tr><td class="jp-cell">${readHTML(w[0])}</td><td class="read-cell">${readHTML(w[1])}</td><td>${meanHTML(w[2])}</td><td class="nowrap">${speakBtn(sayR(w[1], w[0]))}<button class="icon-btn sm ${known ? "on" : ""}" data-known="${esc(id)}" aria-label="Đánh dấu đã thuộc" title="Đã thuộc">${known ? "✓" : "☆"}</button></td></tr>`;
 }
 /* Nhóm ngữ pháp (grammar-groups.js): "CẤP:mẫu" → mẫu; mẫu → nhóm */
 const GG = window.NP_GRAMMAR_GROUPS || [], MINNA = window.NP_MINNA || [];
@@ -616,7 +634,7 @@ function renderDict(q) {
   const rvNote = r.rv && r.rv.main.length ? `<p class="tiny muted roma-note">Romaji “${esc(q)}” được hiểu là: ${shown.map((k) => `<a class="chip" href="#/dict/${encodeURIComponent(k)}">${esc(k)}</a>`).join(" ")} · có tính cả trường âm hay bị bỏ khi gõ (tokyo → とうきょう, benkyo → べんきょう). Muốn chỉ định rõ, gõ <b>n'</b> (kin'en → きんえん) hoặc gõ thẳng kana.</p>` : "";
   box.innerHTML = `${rvNote}${total ? "" : `<article class="content-card"><p>Không tìm thấy “${esc(q)}” trong kho của trang.</p></article>`}
   ${r.words.length ? `<article class="content-card"><h2>Từ vựng (${r.words.length})</h2><div class="table-wrap"><table class="vocab-table"><thead><tr><th>Từ</th><th>Cách đọc</th><th>Nghĩa</th><th>Cấp</th><th></th></tr></thead><tbody>
-   ${r.words.map((d) => `<tr><td class="jp-cell">${readHTML(d.w)}</td><td class="read-cell">${readHTML(d.r)}</td><td>${meanHTML(d.m)}</td><td><span class="badge">${d.lv === "START" ? "入門" : d.lv}</span></td><td class="nowrap">${speakBtn(d.w)}<button class="icon-btn sm ${P.known.includes(d.id) ? "on" : ""}" data-known="${esc(d.id)}" title="Đã thuộc">${P.known.includes(d.id) ? "✓" : "☆"}</button></td></tr>`).join("")}</tbody></table></div></article>` : ""}
+   ${r.words.map((d) => `<tr><td class="jp-cell">${readHTML(d.w)}</td><td class="read-cell">${readHTML(d.r)}</td><td>${meanHTML(d.m)}</td><td><span class="badge">${d.lv === "START" ? "入門" : d.lv}</span></td><td class="nowrap">${speakBtn(sayR(d.r, d.w))}<button class="icon-btn sm ${P.known.includes(d.id) ? "on" : ""}" data-known="${esc(d.id)}" title="Đã thuộc">${P.known.includes(d.id) ? "✓" : "☆"}</button></td></tr>`).join("")}</tbody></table></div></article>` : ""}
   ${r.kanji.length ? `<article class="content-card"><h2>Kanji (${r.kanji.length})</h2><div class="kanji-grid">${r.kanji.map(kanjiTile).join("")}</div></article>` : ""}
   ${r.grammar.length ? `<article class="content-card"><h2>Ngữ pháp (${r.grammar.length})</h2>${r.grammar.map(({ g, l }) => `<div class="badge-line"><span class="badge">${l === "START" ? "入門" : l}</span></div>${grammarCard(g, false)}`).join("")}</article>` : ""}
   <div id="jmdOut"></div>
@@ -648,7 +666,7 @@ views.text = () => {
     t.split("").forEach((ch) => { if (KANJI_MAP[ch]) kj.set(ch, KANJI_MAP[ch]); });
     const unknownKanji = [...new Set(t.split("").filter((ch) => isKanji(ch) && !KANJI_MAP[ch] && !words.some((w) => w.w.includes(ch))))];
     $("#textOut").innerHTML = `<article class="content-card"><div class="reader ${ui.furigana ? "" : "no-furi"}">${furiganaHTML(t).replace(/\n/g, "<br>")}</div></article>
-    <article class="content-card"><h2>Từ vựng nhận diện (${words.length})</h2>${words.length ? `<div class="table-wrap"><table class="vocab-table"><tbody>${words.map((d) => `<tr><td class="jp-cell">${readHTML(d.w)}</td><td class="read-cell">${readHTML(d.r)}</td><td>${meanHTML(d.m)}</td><td><span class="badge">${d.lv === "START" ? "入門" : d.lv}</span></td><td class="nowrap">${speakBtn(d.w)}<button class="icon-btn sm ${P.known.includes(d.id) ? "on" : ""}" data-known="${esc(d.id)}">${P.known.includes(d.id) ? "✓" : "☆"}</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Chưa nhận diện được từ nào.</p>`}</article>
+    <article class="content-card"><h2>Từ vựng nhận diện (${words.length})</h2>${words.length ? `<div class="table-wrap"><table class="vocab-table"><tbody>${words.map((d) => `<tr><td class="jp-cell">${readHTML(d.w)}</td><td class="read-cell">${readHTML(d.r)}</td><td>${meanHTML(d.m)}</td><td><span class="badge">${d.lv === "START" ? "入門" : d.lv}</span></td><td class="nowrap">${speakBtn(sayR(d.r, d.w))}<button class="icon-btn sm ${P.known.includes(d.id) ? "on" : ""}" data-known="${esc(d.id)}">${P.known.includes(d.id) ? "✓" : "☆"}</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Chưa nhận diện được từ nào.</p>`}</article>
     ${kj.size ? `<article class="content-card"><h2>Kanji & âm Hán Việt</h2><div class="kanji-grid">${[...kj.values()].map(kanjiTile).join("")}</div></article>` : ""}
     ${unknownKanji.length ? `<article class="content-card"><h2>Chữ chưa có trong kho</h2><p class="muted">Bấm để tra ở từ điển trực tuyến:</p><div class="toolbar">${unknownKanji.map((c) => `<a class="chip jp" target="_blank" rel="noopener" href="https://mazii.net/vi-VN/search/kanji/javi/${encodeURIComponent(c)}">${esc(c)} ↗</a>`).join("")}</div></article>` : ""}
     <p class="tiny muted">Lưu ý: bộ phân tích dựa trên kho từ của trang (khoảng ${DICT.length} từ) và nhận diện động từ/tính từ đã chia ở mức cơ bản, nên có thể bỏ sót hoặc tách từ chưa chính xác.</p>`;
@@ -714,7 +732,7 @@ function showKanji(ch) {
   const k = KANJI_MAP[ch]; if (!k) return;
   const words = DICT.filter((d) => d.w.includes(ch)).slice(0, 12);
   openModal(`<div class="kanji-detail"><div class="kanji-big">${esc(k.k)}</div><div><h2>${esc(k.hv)}</h2><p>${k.vi ? "" : '<span class="en-tag">EN</span> '}${esc(k.m)}</p><span class="badge">${k.lv === "JY" ? "Ngoài JLPT" : k.lv}</span></div></div>
-  <p><span class="tag">On</span> ${esc(k.on || "—")}　<span class="tag">Kun</span> ${esc(k.kun || "—")}</p>${k.ex ? `<p><span class="tag">Ví dụ</span> <span class="jp-inline">${esc(k.ex)}</span> ${speakBtn(k.ex.replace(/（.*）/, ""))}</p>` : ""}
+  <p><span class="tag">On</span> ${esc(k.on || "—")}　<span class="tag">Kun</span> ${esc(k.kun || "—")}</p>${k.ex ? `<p><span class="tag">Ví dụ</span> <span class="jp-inline">${esc(k.ex)}</span> ${speakBtn((k.ex.match(/（(.+?)）/) || [])[1] || k.ex)}</p>` : ""}
   <div class="stroke-box" data-stroke="${esc(ch)}"></div>
   ${words.length ? `<h3>Từ có chứa ${esc(ch)}</h3><ul class="plain-list">${words.map((d) => `<li><b class="jp-inline">${esc(d.w)}</b> ${esc(d.r)} — ${meanHTML(d.m)}</li>`).join("")}</ul>` : ""}`);
   if (window.initStrokes) initStrokes($("#modalBody"));
@@ -722,7 +740,7 @@ function showKanji(ch) {
 function showWord(id) {
   const d = wordById[id]; if (!d) return;
   const kj = d.w.split("").filter((c) => KANJI_MAP[c]).map((c) => KANJI_MAP[c]);
-  openModal(`<span class="badge">${d.lv === "START" ? "入門" : d.lv}</span><h2 class="jp">${esc(d.w)}</h2><p>${esc(d.r)} ${speakBtn(d.w)}</p><p><b>${meanHTML(d.m)}</b></p>
+  openModal(`<span class="badge">${d.lv === "START" ? "入門" : d.lv}</span><h2 class="jp">${esc(d.w)}</h2><p>${esc(d.r)} ${speakBtn(sayR(d.r, d.w))}</p><p><b>${meanHTML(d.m)}</b></p>
   ${kj.length ? `<p>${kj.map((k) => `<span class="tag">${esc(k.k)}</span> ${esc(k.hv)}`).join("　")}</p>` : ""}
   <div class="inline-actions left"><button class="secondary-btn" data-known="${esc(d.id)}">${P.known.includes(d.id) ? "✓ Đã thuộc" : "☆ Đánh dấu đã thuộc"}</button><button class="secondary-btn" data-add-srs="${esc(d.id)}">＋ Thẻ ôn</button></div>${externalLinks(d.w)}`);
 }
@@ -872,12 +890,12 @@ function srsSession(queue) {
     if (i >= queue.length) { box.innerHTML = `<article class="content-card"><h2>Xong lượt ôn! 🎉</h2><p>Bạn đã ôn ${queue.length} thẻ.</p><a class="primary-btn" href="#/review">Làm mới</a></article>`; return; }
     const d = wordById[queue[i]];
     box.innerHTML = `<article class="study-card flash"><small class="muted">${i + 1}/${queue.length}</small><div class="flash-front jp">${esc(d.w)}</div>
-    ${flipped ? `<div class="flash-back"><p class="jp-inline">${hasKanji(d.w) && d.r !== d.w ? esc(d.r) : ""} ${speakBtn(d.w)}</p><p><b>${meanHTML(d.m)}</b></p></div>
+    ${flipped ? `<div class="flash-back"><p class="jp-inline">${hasKanji(d.w) && d.r !== d.w ? esc(d.r) : ""} ${speakBtn(sayR(d.r, d.w))}</p><p><b>${meanHTML(d.m)}</b></p></div>
     <div class="srs-actions"><button class="srs-btn again" data-srs="0">Quên</button><button class="srs-btn hard" data-srs="1">Khó</button><button class="srs-btn good" data-srs="2">Nhớ</button><button class="srs-btn easy" data-srs="3">Dễ</button></div>`
       : `<button class="primary-btn full" data-flip>Hiện đáp án</button>`}</article>`;
   };
   box.onclick = (e) => {
-    if (e.target.closest("[data-flip]")) { flipped = true; tts.say(wordById[queue[i]].w); show(); return; }
+    if (e.target.closest("[data-flip]")) { flipped = true; tts.say(sayR(wordById[queue[i]].r, wordById[queue[i]].w)); show(); return; }
     const b = e.target.closest("[data-srs]"); if (!b) return;
     const g = +b.dataset.srs, c = P.srs[queue[i]];
     if (g === 0) { c.box = 0; c.due = Date.now() + 60e3; }
@@ -897,18 +915,18 @@ function vocabQ(w, pool, mode) {
   if (mode === "read" && !hasKanji(word)) mode = "mean";
   if (mode === "read") {
     const others = pool.filter((x) => x[1] !== reading && x[0] !== word && hasKanji(x[0])).map((x) => x[1]);
-    return { q: `Cách đọc của <span class="jp-big">${esc(word)}</span> là?`, c: [reading, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: word, html: true };
+    return { q: `Cách đọc của <span class="jp-big">${esc(word)}</span> là?`, c: [reading, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), html: true };
   }
   if (mode === "listen") {
     const others = pool.filter((x) => x[0] !== word && x[1] !== reading).map((x) => x[0]);
-    return { q: `🎧 Nghe và chọn từ đúng`, c: [word, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: word, autoSay: true, html: true };
+    return { q: `🎧 Nghe và chọn từ đúng`, c: [word, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), autoSay: true, html: true };
   }
   if (mode === "jp") {
     const others = pool.filter((x) => x[2] !== mean && x[0] !== word).map((x) => x[0]);
     return { q: `Từ nào có nghĩa “${esc(mean)}”?`, c: [word, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, html: true };
   }
   const others = pool.filter((x) => x[2] !== mean && x[0] !== word).map((x) => x[2]);
-  return { q: `<span class="jp-big">${esc(word)}</span>${hasKanji(word) && reading && reading !== word ? ` <small class="muted">(${esc(reading)})</small>` : ""} nghĩa là?`, c: [mean, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: word, html: true };
+  return { q: `<span class="jp-big">${esc(word)}</span>${hasKanji(word) && reading && reading !== word ? ` <small class="muted">(${esc(reading)})</small>` : ""} nghĩa là?`, c: [mean, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), html: true };
 }
 // kind: "mean" | "which" | "fill" (bỏ trống → ngẫu nhiên)
 function grammarQ(g, pool, kind) {
@@ -1520,7 +1538,7 @@ $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("#
 $("#globalSearch").addEventListener("submit", (e) => { e.preventDefault(); const v = $("#globalQ").value.trim(); if (v) go("#/dict/" + encodeURIComponent(v)); });
 
 /* API cho features.js */
-window.NP_API = { realAudioCard, voiceTipCard, $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
+window.NP_API = { sayR, realAudioCard, voiceTipCard, $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
 
 /* ---------- khởi động ---------- */
 renderTopStats(); updateIdentity(); router(); cloud.init();
