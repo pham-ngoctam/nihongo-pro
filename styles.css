@@ -442,7 +442,16 @@ button.quick-card{text-align:left;font:inherit;cursor:pointer}
 .pack-act{display:flex;gap:6px;align-items:center;flex-shrink:0}
 @media (display-mode: standalone){
   .topbar{padding-top:env(safe-area-inset-top);height:calc(68px + env(safe-area-inset-top))}
-  .sidebar{top:calc(68px + env(safe-area-inset-top));height:calc(100vh - 68px - env(safe-area-inset-top))}
+  .sidebar{top:calc(68px + env(safe-area-inset-top));height:calc(100dvh - 68px - env(safe-area-inset-top))}
   .scrim{inset:calc(68px + env(safe-area-inset-top)) 0 0 0}
   body{padding-bottom:env(safe-area-inset-bottom)}
+}
+
+/* menu trên điện thoại: cuộn được tới mục cuối, không bị thanh Home/thanh công cụ che */
+.sidebar{padding-bottom:calc(28px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+@media(max-width:850px){
+  .sidebar{height:auto!important;bottom:0;max-height:calc(100dvh - 68px);overscroll-behavior:contain}
+}
+@media(max-width:850px) and (display-mode: standalone){
+  .sidebar{max-height:calc(100dvh - 68px - env(safe-area-inset-top))}
 }
