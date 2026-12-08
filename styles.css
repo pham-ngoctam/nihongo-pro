@@ -459,6 +459,8 @@ button.quick-card{text-align:left;font:inherit;cursor:pointer}
 /* BJT */
 .bjt-scene{margin:10px 0;padding:12px 14px;border-radius:12px;background:#fff8e8;border:1px solid #f1dfb4;font:15px var(--jp)}
 .bjt-scene span{display:inline-block;margin-right:8px;font:700 13px "Be Vietnam Pro";color:#8a5a00}
+.bjt-scene{display:flex;gap:12px;align-items:center}
+.bjt-pic{flex:none;font-size:34px;line-height:1.1;padding:8px 10px;background:#fff;border-radius:10px;border:1px solid #f1dfb4;letter-spacing:2px}
 .bjt-bar{grid-template-columns:110px 1fr 64px}
 .bjt-mail{white-space:normal;font-family:var(--jp)}
 .bjt-mailpre{white-space:pre-wrap;font:15px/1.7 var(--jp);background:#f7faf8;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:8px 0;overflow-x:auto}

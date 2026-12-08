@@ -7,8 +7,8 @@ const { $, $$, esc, store, toast, tts, views, main, pageHead, addXP, save, shuff
 const BJ = () => { const p = A.P; if (!p.bjt) p.bjt = {}; const b = p.bjt; b.hist ||= []; return b; };
 const txt = (s) => esc(s).replace(/\n/g, "<br>");
 const TYPES = {
-  L1: ["第1部", "場面把握問題", "Nắm bắt tình huống", true], L2: ["第1部", "発言聴解問題", "Nghe một câu – chọn cách đáp", true], L3: ["第1部", "総合聴解問題", "Nghe hội thoại tổng hợp", false],
-  R1: ["第2部", "状況把握問題", "Nắm bắt tình huống (có tài liệu)", false], R2: ["第2部", "資料聴読解問題", "Nghe + đọc bảng, biểu đồ", false], R3: ["第2部", "総合聴読解問題", "Nghe + đọc tổng hợp", false],
+  L1: ["第1部", "場面把握問題", "Nhìn ảnh, chọn câu mô tả đúng", true], L2: ["第1部", "発言聴解問題", "Chọn câu nói / cách đáp phù hợp", true], L3: ["第1部", "総合聴解問題", "Nghe hội thoại tổng hợp", false],
+  R1: ["第2部", "状況把握問題", "Nghe hội thoại, nắm bắt tình huống", false], R2: ["第2部", "資料聴読解問題", "Nghe + đọc bảng, biểu đồ", false], R3: ["第2部", "総合聴読解問題", "Nghe + đọc tổng hợp", false],
   D1: ["第3部", "語彙・文法問題", "Từ vựng – ngữ pháp", false], D2: ["第3部", "表現読解問題", "Chọn cách diễn đạt phù hợp", false], D3: ["第3部", "総合読解問題", "Đọc email, thông báo", false]
 };
 
@@ -24,6 +24,7 @@ function norm(raw, extra = {}) {
 }
 function bank(type) {
   if (type === "D3") return Q.D3.flatMap((r) => r.qs.map((q) => norm(q, { passage: r.p, type })));
+  if (type === "L2") return [...Q.L2s, ...Q.L2].map((q) => norm(q, { type }));
   if (type === "KG") return D.keigoQs.map((q) => norm(q, { type: "D1" }));
   return (Q[type] || []).map((q) => norm(q, { type }));
 }
@@ -38,7 +39,7 @@ function figHTML(f) {
   if (f.type === "table") return `<figure class="eju-fig"><figcaption>${esc(f.title)}</figcaption><div class="table-wrap"><table class="score-table"><thead><tr>${f.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${f.rows.map((r) => `<tr>${r.map((c, i) => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join("")}</tr>`).join("")}</tbody></table></div></figure>`;
   return `<figure class="eju-fig"><figcaption>${esc(f.title)}</figcaption><ul>${f.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></figure>`;
 }
-const sceneHTML = (it) => it.sc ? `<div class="bjt-scene"><span>🖼️ 場面</span>${esc(it.sc)}</div>` : "";
+const sceneHTML = (it) => it.sc ? `<div class="bjt-scene">${it.pic ? `<div class="bjt-pic" aria-hidden="true">${it.pic}</div>` : ""}<div><span>📷 写真</span>${esc(it.sc)}</div></div>` : "";
 function choicesHTML(it, ans, show, reveal) {
   return `<div class="exam-choices ${it.audio && !show ? "audio-only" : ""}">${it.order.map((ci, k) => `<button class="exam-choice ${ans === ci ? "selected" : ""} ${reveal ? (ci === it.a ? "correct" : ci === ans ? "wrong" : "") : ""}" data-bjpick="${ci}" ${reveal ? "disabled" : ""}><span class="num">${k + 1}</span>${it.audio && !show ? "" : esc(it.c[ci])}</button>`).join("")}</div>`;
 }
@@ -175,7 +176,7 @@ function pageAbout() {
   const last = BJ().hist[BJ().hist.length - 1];
   main(`${head("")}
   <section class="eju-facts">${D.facts.map(([h, b]) => `<article class="content-card"><h3>${esc(h)}</h3><p>${b}</p></article>`).join("")}</section>
-  ${card("Cấu trúc đề thi", `<div class="table-wrap"><table class="score-table eju-subj"><thead><tr><th>Phần</th><th>Dạng câu hỏi</th><th>Thời gian</th></tr></thead><tbody>${D.parts.map(([n, vi, m, subs]) => `<tr><td><b>${jp(n)}</b><br>${esc(vi)}</td><td>${subs.map(([s, d, k]) => `<div>${jp(s)} <small class="muted">· ${esc(d)} (~${k} câu)</small></div>`).join("")}</td><td>${esc(m)}</td></tr>`).join("")}</tbody></table></div><p class="tiny muted">Theo thông tin công khai về dạng đề; số câu và thời gian chính xác có thể thay đổi — hãy kiểm tra trang chính thức.</p>`)}
+  ${card("Cấu trúc đề thi", `<div class="table-wrap"><table class="score-table eju-subj"><thead><tr><th>Phần</th><th>Dạng câu hỏi</th><th>Thời gian</th></tr></thead><tbody>${D.parts.map(([n, vi, m, subs]) => `<tr><td><b>${jp(n)}</b><br>${esc(vi)}</td><td>${subs.map(([s, d, k]) => `<div>${jp(s)} <small class="muted">· ${esc(d)} (~${k} câu)</small></div>`).join("")}</td><td>${esc(m)}</td></tr>`).join("")}</tbody></table></div><p class="tiny muted">Tổng 80 câu, khoảng 2 tiếng (kể cả hướng dẫn). Đã đối chiếu trang chính thức ngày ${esc(D.checked)}. Ở đề thật, 場面把握・発言聴解・状況把握 dùng <b>ảnh chụp</b>; trên Nihongo Pro ảnh được thay bằng hình minh họa + mô tả ngắn.</p>`)}
   ${card("Thang điểm & cấp độ J5 → J1+", `<div class="table-wrap"><table class="score-table"><thead><tr><th>Cấp</th><th>Điểm</th><th>Mô tả (tóm tắt)</th></tr></thead><tbody>${D.levels.map(([l, s, d]) => `<tr><td><b>${l}</b></td><td>${s}</td><td>${esc(d)}</td></tr>`).join("")}</tbody></table></div>${last ? `<p>Lần thi thử gần nhất của bạn: <b>${last.score}/800 · ${esc(last.lv)}</b> (${esc(last.date)})</p>` : ""}`)}
   ${card("Lộ trình gợi ý", `<ol class="notes">
     <li><b>Nền tảng (N3 → N2):</b> chắc thể lịch sự, động từ thể て/た, mẫu 〜ていただけますか, 〜てもよろしいでしょうか.</li>
@@ -184,7 +185,7 @@ function pageAbout() {
     <li><b>Email & văn hóa:</b> bố cục email, 報連相, danh thiếp, chỗ ngồi, cách từ chối.</li>
     <li><b>Luyện theo dạng:</b> làm từng dạng câu của 3 phần, đọc giải thích câu sai.</li>
     <li><b>Thi thử:</b> làm đề tính giờ, phần nghe chỉ phát một lần; theo dõi điểm ước tính và cấp J.</li></ol>`)}
-  ${card("Nguồn chính thức", `<ul class="notes">${D.links.map(([n, u]) => `<li><a target="_blank" rel="noopener" href="${u}">${esc(n)} ↗</a></li>`).join("")}</ul><p class="tiny muted">Lịch thi, lệ phí, cách đăng ký và nơi thi thay đổi theo thời gian — hãy xem trang chính thức trước khi đăng ký.</p>`)}
+  ${card("Nguồn chính thức", `<ul class="notes">${D.links.map(([n, u]) => `<li><a target="_blank" rel="noopener" href="${u}">${esc(n)} ↗</a></li>`).join("")}</ul><p class="tiny muted">Thông tin đã đối chiếu ngày ${esc(D.checked)}; lệ phí, nơi thi và điều kiện visa có thể thay đổi — hãy xem trang chính thức trước khi đăng ký.</p>`)}
   <div class="inline-actions"><a class="primary-btn" href="#/bjt/keigo">Bắt đầu với kính ngữ →</a><a class="secondary-btn" href="#/bjt/mock">Làm thử đề BJT</a></div>`);
 }
 
@@ -255,7 +256,7 @@ function pageMock() {
   ${RUN ? `<article class="content-card warn"><b>Bạn đang làm dở: ${esc(RUN.title)}</b><div class="inline-actions left"><a class="primary-btn" href="#/bjt/run">Tiếp tục</a><button class="secondary-btn" id="bjAbandon">Hủy bài</button></div></article>` : ""}
   <section class="eju-mocks">${Object.entries(MOCKS).map(([k, M]) => { const secs = M.build(), n = secs.reduce((a, s) => a + s.items.length, 0), min = secs.reduce((a, s) => a + s.min, 0); return `<article class="content-card ${k === "full" ? "eju-rec" : ""}"><div class="row-between"><b>${esc(M.name)}</b><span class="badge">${n} câu · ${min} phút</span></div><p class="muted">${esc(M.vi)} — ${secs.map((s) => esc(s.name)).join(" → ")}</p><button class="primary-btn" data-bjmock="${k}">Bắt đầu →</button></article>`; }).join("")}</section>
   ${card("Lịch sử thi thử BJT", h.length ? h.slice().reverse().map((x) => `<div class="hist-row"><span>${esc(x.title)}</span><b>${x.score}/800 · ${esc(x.lv)}</b><small>${esc(x.date)}</small></div>`).join("") : `<p class="muted">Chưa có bài thi nào.</p>`)}
-  <p class="tiny muted">Đề thi thử được rút ngẫu nhiên từ ngân hàng câu tự biên soạn, ngắn hơn đề thật (~80 câu, ~105 phút); điểm chỉ mang tính ước lượng.</p>`);
+  <p class="tiny muted">Đề thi thử được rút ngẫu nhiên từ ngân hàng câu tự biên soạn, ngắn hơn đề thật (80 câu: nghe ~45 phút, nghe-đọc ~30 phút, đọc 30 phút); điểm chỉ mang tính ước lượng. Muốn thử giao diện máy thi thật, dùng “テスト体験コーナー (CBT)” trên trang chính thức.</p>`);
   $("#bjAbandon")?.addEventListener("click", () => { RUN = null; pageMock(); });
   $("#main").onclick = (ev) => { const b = ev.target.closest("[data-bjmock]"); if (!b) return; if (RUN && !confirm("Bỏ bài đang làm dở để bắt đầu bài mới?")) return; startMock(b.dataset.bjmock); };
 }

@@ -1,31 +1,38 @@
 /* BJT (ビジネス日本語能力テスト) — phần học: giới thiệu, kính ngữ, từ vựng & mẫu câu công sở, email, văn hóa công sở.
-   Nội dung tự biên soạn, giải thích tiếng Việt. Thông tin kỳ thi chỉ để tham khảo — luôn đối chiếu trang chính thức. */
+   Nội dung tự biên soạn, giải thích tiếng Việt. Thông tin kỳ thi đã đối chiếu trang chính thức (08/12/2026) — có thể thay đổi. */
 window.NP_BJT = {
+// Đã đối chiếu trang chính thức www.kanken.or.jp/bjt/ ngày 08/12/2026.
+checked: "08/12/2026",
 links: [
   ["Trang chính thức BJT (公益財団法人 日本漢字能力検定協会)", "https://www.kanken.or.jp/bjt/"],
+  ["Đặc điểm & cấu trúc đề (特徴＆メリット)", "https://www.kanken.or.jp/bjt/about/feature/"],
+  ["Cấp độ & câu hỏi mẫu (レベル＆サンプル)", "https://www.kanken.or.jp/bjt/about/level_sample/"],
+  ["Thi ở ngoài Nhật (kể cả Việt Nam)", "https://www.kanken.or.jp/bjt/apply/international/"],
+  ["Thi tại Nhật (lệ phí, đăng ký)", "https://www.kanken.or.jp/bjt/apply/jp/"],
   ["BJT — English information", "https://www.kanken.or.jp/bjt/english/"]
 ],
 facts: [
-  ["BJT là gì?", "<b>BJT ビジネス日本語能力テスト</b> (Business Japanese Proficiency Test) đo khả năng <b>dùng tiếng Nhật để làm việc</b>: hiểu chỉ thị của cấp trên, gọi điện, họp, đọc email – tài liệu – bảng số liệu và phản hồi phù hợp với quan hệ trên dưới, trong – ngoài công ty. Do Hiệp hội Kiểm định Năng lực Hán tự Nhật Bản (日本漢字能力検定協会) tổ chức."],
-  ["Khác JLPT thế nào?", "JLPT kiểm tra <b>kiến thức ngôn ngữ</b> (chữ, từ, ngữ pháp) và có <b>đỗ/trượt</b> theo cấp N5–N1. BJT không chia đề theo cấp: mọi người làm <b>cùng một đề</b>, nhận <b>điểm 0–800</b> và được xếp vào <b>J5 → J1+</b>. Câu hỏi luôn đặt trong tình huống công việc; kính ngữ và cách ứng xử chiếm phần lớn."],
-  ["Hình thức thi", "Thi trên máy tính (CBT) tại trung tâm khảo thí, chọn ngày giờ khi đăng ký; có kết quả ngay sau khi thi. Đề gồm <b>3 phần</b>: 聴解 (nghe), 聴読解 (nghe + nhìn tài liệu), 読解 (đọc). Phần nghe chỉ được phát <b>một lần</b>."],
-  ["Ai nên thi?", "Người đang hoặc sắp làm việc ở công ty Nhật / công ty có đối tác Nhật, kỹ sư – IT – phiên dịch, người xin việc tại Nhật. Nên có nền tảng khoảng <b>N3 trở lên</b>; N2 – N1 thường đạt J3 – J2 nếu luyện thêm kính ngữ và tình huống công sở."],
-  ["Điểm dùng để làm gì?", "Chứng minh năng lực tiếng Nhật công việc khi xin việc, thăng chức; một số chế độ của Nhật (ví dụ hệ thống tính điểm visa nhân lực chất lượng cao 高度人材ポイント) có tính điểm BJT ở mức điểm nhất định — hãy kiểm tra điều kiện mới nhất trên trang chính thức và của Cục Xuất nhập cảnh Nhật."],
-  ["Lưu ý", "Số câu, thời gian, lệ phí, nơi thi (kể cả ở Việt Nam) có thể thay đổi. Trang này mô phỏng <b>dạng đề</b> để luyện tập; hãy xem thông tin chính xác ở trang chính thức trước khi đăng ký."]
+  ["BJT là gì?", "<b>BJT ビジネス日本語能力テスト</b> (Business Japanese Proficiency Test) đo <b>năng lực giao tiếp tiếng Nhật trong công việc</b>: không chỉ kiến thức tiếng Nhật mà cả khả năng dùng nó để giải thích, xác nhận và xử lý công việc, dựa trên hội thoại, văn bản, bảng biểu, ảnh. Do Hiệp hội Kiểm định Năng lực Hán tự Nhật Bản (日本漢字能力検定協会) tổ chức."],
+  ["Khác JLPT thế nào?", "Không có đỗ/trượt và không chia đề theo cấp: mọi người làm <b>cùng một đề 80 câu</b>, nhận <b>điểm 0–800</b> và được xếp vào <b>6 mức J5 → J1+</b>. Ngoài tổng điểm, phiếu kết quả còn ghi <b>hạng 1–7 cho từng phần</b> (nghe, nghe-đọc, đọc) so với các thí sinh trước."],
+  ["Hình thức thi", "Thi trên máy tính (<b>CBT</b>) tại trung tâm khảo thí của Pearson VUE; tự chọn ngày giờ, đăng ký đến trước ngày thi 1 ngày. Đề <b>80 câu, khoảng 2 tiếng</b> (kể cả phần hướng dẫn và khảo sát). Mang <b>2 giấy tờ tùy thân</b> (hộ chiếu, thẻ cư trú…). <b>Nhận phiếu điểm ngay sau khi thi</b>, 3 ngày sau in được giấy chứng nhận. Thi xong phải <b>chờ 3 tháng</b> mới thi lại được."],
+  ["Lệ phí & nơi thi", "Tại Nhật: <b>8.000 yên</b> (đã gồm thuế; trang chính thức có thông báo điều chỉnh lệ phí từ 01/04/2026, hãy xem bản mới nhất). Ngoài Nhật: lệ phí tùy nước. <b>Việt Nam: thi tại TP. Hồ Chí Minh</b>, đăng ký qua trung tâm DEOW Vietnam (19 Cao Thắng, Phường 2, Quận 3 · bjt@deow.com.vn · 028-222-11-909)."],
+  ["Điểm dùng để làm gì?", "Xin việc / chuyển việc, và được Cục Xuất nhập cảnh Nhật công nhận: <b>高度人材ポイント</b> — <b>480 điểm trở lên: 15 điểm</b> (tương đương N1), <b>400 trở lên: 10 điểm</b> (tương đương N2); visa 技術・人文知識・国際業務 và 経営・管理: 400 điểm (≈ N2); visa du học vào đại học: 400 điểm, vào trường tiếng: 300 điểm. Điều kiện có thể thay đổi — xem trang Cục Xuất nhập cảnh."],
+  ["Ai nên thi?", "Người đang hoặc sắp làm việc ở công ty Nhật / có đối tác Nhật, kỹ sư – IT – phiên dịch, người xin việc hay xin visa ở Nhật. Nên có nền tảng khoảng <b>N3 trở lên</b>, rồi luyện thêm kính ngữ và tình huống công sở."]
 ],
-// cấu trúc đề (theo thông tin công khai; dùng để mô phỏng)
+// cấu trúc đề — theo trang chính thức (特徴＆メリット, レベル＆サンプル)
 parts: [
-  ["第1部　聴解テスト", "Nghe", "khoảng 45 phút", [["場面把握問題", "Nhìn tranh/tình huống, chọn câu nói phù hợp nhất", 5], ["発言聴解問題", "Nghe một câu, chọn cách đáp lại phù hợp", 10], ["総合聴解問題", "Nghe hội thoại/cuộc họp dài, trả lời câu hỏi", 10]]],
-  ["第2部　聴読解テスト", "Nghe + đọc tài liệu", "khoảng 30 phút", [["状況把握問題", "Nhìn tình huống/tài liệu, chọn lời nói/hành động phù hợp", 5], ["資料聴読解問題", "Nghe hội thoại, đối chiếu bảng/biểu đồ/tài liệu", 10], ["総合聴読解問題", "Hội thoại dài kèm nhiều tài liệu", 10]]],
-  ["第3部　読解テスト", "Đọc", "khoảng 30 phút", [["語彙・文法問題", "Từ vựng, ngữ pháp, kính ngữ trong câu công việc", 10], ["表現読解問題", "Chọn cách diễn đạt phù hợp trong email/văn bản", 10], ["総合読解問題", "Đọc email, thông báo, tài liệu và trả lời", 10]]]
+  ["第1部　聴解テスト", "Nghe", "khoảng 45 phút", [["場面把握問題", "Nhìn ảnh cảnh công sở, nghe 4 câu mô tả, chọn câu đúng với ảnh", 5], ["発言聴解問題", "Nhìn ảnh + nghe câu hỏi, chọn câu nói / cách đáp phù hợp (4 lựa chọn được đọc)", 10], ["総合聴解問題", "Nghe hội thoại, cuộc họp dài, trả lời câu hỏi", 10]]],
+  ["第2部　聴読解テスト", "Nghe + đọc tài liệu", "khoảng 30 phút", [["状況把握問題", "Nhìn ảnh, nghe hội thoại, nắm bắt tình huống (đang bàn chuyện gì…)", 5], ["資料聴読解問題", "Nghe và đối chiếu bảng, biểu đồ, quảng cáo…", 10], ["総合聴読解問題", "Hội thoại dài kèm văn bản, tài liệu", 10]]],
+  ["第3部　読解テスト", "Đọc", "30 phút", [["語彙・文法問題", "Điền từ vựng, ngữ pháp vào câu", 10], ["表現読解問題", "Chọn cách diễn đạt, kính ngữ phù hợp", 10], ["総合読解問題", "Đọc bài báo, email, văn bản và trả lời", 10]]]
 ],
+// mô tả cấp độ — tóm tắt dòng đầu của mô tả chính thức
 levels: [
-  ["J1+", "600 – 800", "Giao tiếp công việc thành thạo trong mọi tình huống; hiểu chính xác, ứng xử phù hợp với mọi đối tượng."],
-  ["J1", "530 – 599", "Giao tiếp phù hợp trong phần lớn tình huống công việc; hiểu đúng và đủ nội dung."],
-  ["J2", "420 – 529", "Giao tiếp khá phù hợp trong nhiều tình huống; còn thiếu sót nhỏ về cách nói."],
-  ["J3", "320 – 419", "Giao tiếp được ở mức nhất định trong tình huống quen thuộc."],
-  ["J4", "200 – 319", "Giao tiếp được ở mức tối thiểu trong tình huống hạn chế."],
-  ["J5", "0 – 199", "Hầu như chưa giao tiếp được bằng tiếng Nhật trong công việc."]
+  ["J1+", "600 – 800", "Đủ năng lực giao tiếp bằng tiếng Nhật trong mọi tình huống công việc; hiểu chính xác mọi hội thoại, văn bản; dùng cách nói phù hợp với từng quan hệ; hiểu rõ tập quán kinh doanh Nhật."],
+  ["J1", "530 – 599", "Giao tiếp phù hợp trong nhiều tình huống công việc; còn một số sai sót nhưng không cản trở trao đổi; hiểu phần lớn hội thoại họp, đàm phán, điện thoại."],
+  ["J2", "420 – 529", "Giao tiếp phù hợp trong một số tình huống công việc nhất định; sai sót đôi khi cản trở trao đổi; hiểu đại ý hội thoại công việc hằng ngày."],
+  ["J3", "320 – 419", "Giao tiếp ở mức nhất định trong tình huống hạn chế; sai sót thường cản trở trao đổi; hiểu đại ý hội thoại công việc đơn giản."],
+  ["J4", "200 – 319", "Giao tiếp ở mức tối thiểu trong tình huống hạn chế; hiểu hội thoại công việc đơn giản khi nói chậm; chưa phân biệt được cách nói theo quan hệ."],
+  ["J5", "0 – 199", "Hầu như chưa có năng lực giao tiếp tiếng Nhật trong công việc; chỉ hiểu một phần hội thoại đơn giản nói chậm."]
 ],
 levelBands: [[600, "J1+"], [530, "J1"], [420, "J2"], [320, "J3"], [200, "J4"], [0, "J5"]],
 
