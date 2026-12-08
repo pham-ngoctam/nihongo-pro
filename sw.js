@@ -26,7 +26,9 @@ self.addEventListener("install", (e) => {
     const html = await res.clone().text();
     await c.put("./index.html", res);
     const urls = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]).filter((u) => !/^\/\//.test(u));
-    await Promise.all([...new Set([...urls, "manifest.webmanifest"])].map((u) => c.add(u).catch(() => {})));
+    // tệp app tải sau khi mở (danh sách giọng đọc, furigana, gói offline): lưu luôn lúc cài để lúc mở app không phải ghi gì
+    const late = ["audio/w/index.js", "furigana.js", "offline.json"].map((f) => f + "?v=" + VER);
+    await Promise.all([...new Set([...urls, ...late, "manifest.webmanifest"])].map((u) => c.add(u).catch(() => {})));
   })());
 });
 
@@ -48,9 +50,12 @@ async function rangeResponse(req, res) {
   const size = buf.byteLength, start = m[1] ? +m[1] : 0, end = m[2] ? Math.min(+m[2], size - 1) : size - 1;
   return new Response(buf.slice(start, end + 1), { status: 206, headers: { "Content-Type": res.headers.get("Content-Type") || "audio/mpeg", "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": String(end - start + 1), "Accept-Ranges": "bytes" } });
 }
+// Giữ sẵn các kho đã mở (đỡ mở lại kho cho từng tệp khi app khởi động).
+const opened = new Map();
+const openCache = (name) => { if (!opened.has(name)) opened.set(name, caches.open(name)); return opened.get(name); };
 async function cacheFirst(req, cacheName) {
   const key = new Request(req.url);
-  const c = await caches.open(cacheName);
+  const c = await openCache(cacheName);
   let res = await c.match(key);
   if (!res) {
     res = await fetch(key);
@@ -58,27 +63,36 @@ async function cacheFirst(req, cacheName) {
   }
   return rangeResponse(req, res);
 }
-// trang chính: trả ngay bản đã lưu, tải bản mới ngầm; nếu khác thì báo trang hiện nút “Cập nhật”
+/* Trang chính: trả ngay bản đã lưu; vài giây sau mới kiểm tra bản mới, và CHỈ ghi vào bộ nhớ khi trang thực sự đổi.
+   Lý do: trên iPhone, mỗi lần ghi vào Cache Storage, Safari tính lại dung lượng toàn bộ dữ liệu offline
+   (hàng chục nghìn tệp) và các yêu cầu khác phải chờ — ghi lại index.html mỗi lần mở làm app khởi động chậm vài giây. */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function navigate(e) {
-  const c = await caches.open(SHELL);
+  const c = await openCache(SHELL);
   const cached = await c.match("./index.html");
-  const net = fetch(e.request).then(async (r) => {
+  const keep = cached && cached.clone(); // bản sao để so sánh sau (bản gốc trả cho trang)
+  const check = async (delay) => {
+    if (delay) await sleep(delay);
+    const r = await fetch(e.request.url, { cache: "no-cache" });
     if (!r.ok) return r;
     const fresh = await r.clone().text();
-    const old = cached ? await cached.clone().text() : null;
-    await c.put("./index.html", r.clone());
-    if (old && old !== fresh) (await self.clients.matchAll()).forEach((cl) => cl.postMessage({ type: "np-new-version" }));
+    const old = keep ? await keep.text() : null;
+    if (old !== fresh) {
+      await c.put("./index.html", r.clone());
+      if (old) (await self.clients.matchAll()).forEach((cl) => cl.postMessage({ type: "np-new-version" }));
+    }
     return r;
-  });
-  if (cached) { e.waitUntil(net.catch(() => {})); return cached; }
-  return net.catch(() => Response.error());
+  };
+  if (cached) { e.waitUntil(check(6000).catch(() => {})); return cached; }
+  return check(0).catch(() => Response.error());
 }
 
 self.addEventListener("fetch", (e) => {
   const req = e.request; if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
-    e.respondWith((async () => { const c = await caches.open(MISC); const hit = await c.match(req); const net = fetch(req).then((r) => { if (r.ok || r.type === "opaque") c.put(req, r.clone()); return r; }).catch(() => hit); if (hit) { e.waitUntil(net.catch(() => {})); return hit; } return net; })());
+    // font Google: đã có thì dùng luôn, không tải/ghi lại mỗi lần mở (xem ghi chú ở navigate)
+    e.respondWith((async () => { const c = await openCache(MISC); const hit = await c.match(req); if (hit) return hit; const r = await fetch(req); if (r.ok || r.type === "opaque") c.put(req, r.clone()).catch(() => {}); return r; })());
     return;
   }
   if (url.origin !== self.location.origin) return;
