@@ -1516,6 +1516,7 @@ function router() {
   if (v === "exam" && args[0] === "result") { v = "exam"; args = []; }
   if (v !== "exam") clearInterval(examTimer);
   if (window.NP_EJU_LEAVE) window.NP_EJU_LEAVE(v, args);
+  if (window.NP_BJT_LEAVE) window.NP_BJT_LEAVE(v, args);
   const fn = views[v] || views.home;
   $$(".nav-item").forEach((n) => n.classList.toggle("active", n.getAttribute("href") === "#/" + v));
   $("#sidebar").classList.remove("open"); $("#scrim").hidden = true;

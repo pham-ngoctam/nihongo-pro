@@ -1,7 +1,7 @@
 const fs=require('fs'),vm=require('vm'),path=require('path');
 const R=require('path').resolve(__dirname,'../..');
 const html=fs.readFileSync(R+'/index.html','utf8');
-const files=[...html.matchAll(/<script src="([^"?]+)/g)].map(m=>m[1]).filter(f=>!/^(https?:|vendor)/.test(f)&&!/^(app|features|eju|ocr|config)\.js$/.test(f));
+const files=[...html.matchAll(/<script src="([^"?]+)/g)].map(m=>m[1]).filter(f=>!/^(https?:|vendor)/.test(f)&&!/^(app|features|eju|bjt|ocr|config)\.js$/.test(f));
 const ctx={window:{},console};ctx.window.window=ctx.window;vm.createContext(ctx);
 for(const f of files){try{vm.runInContext(fs.readFileSync(R+'/'+f,'utf8').replace(/^window\./gm,'window.'),ctx,{filename:f});}catch(e){console.error('ERR',f,e.message);}}
 const isM=w=>/^(男|父|息子|兄|弟|夫|店長男)/.test(w), isF=w=>/^(女|母|娘|姉|妹|妻)/.test(w);

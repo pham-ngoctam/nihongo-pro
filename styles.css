@@ -455,3 +455,16 @@ button.quick-card{text-align:left;font:inherit;cursor:pointer}
 @media(max-width:850px) and (display-mode: standalone){
   .sidebar{max-height:calc(100dvh - 68px - env(safe-area-inset-top))}
 }
+
+/* BJT */
+.bjt-scene{margin:10px 0;padding:12px 14px;border-radius:12px;background:#fff8e8;border:1px solid #f1dfb4;font:15px var(--jp)}
+.bjt-scene span{display:inline-block;margin-right:8px;font:700 13px "Be Vietnam Pro";color:#8a5a00}
+.bjt-bar{grid-template-columns:110px 1fr 64px}
+.bjt-mail{white-space:normal;font-family:var(--jp)}
+.bjt-mailpre{white-space:pre-wrap;font:15px/1.7 var(--jp);background:#f7faf8;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:8px 0;overflow-x:auto}
+.bjt-phrases{display:grid;gap:0}
+.bjt-phrase{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;padding:9px 0;border-bottom:1px solid #eef4f0}
+.bjt-phrase:last-child{border-bottom:0}
+@media (max-width:700px){.bjt-phrase{grid-template-columns:1fr}}
+.bjt-lv{font-size:18px}
+.score-big small{font-size:.45em;color:var(--muted)}

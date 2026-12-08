@@ -16,6 +16,8 @@ const fs = require('fs'), path = require('path');
     Object.values(window.NP_READING.reading || {}).forEach((l) => l.forEach((r) => out.push(r.text)));
     Object.values(A.KANJI_MAP).forEach((k) => { if (k.ex) { const m = k.ex.match(/（(.+?)）/); out.push(m ? m[1] : k.ex); } });
     Object.values(window.NP_EJU.terms).forEach((T) => T.list.forEach(([w, r]) => out.push(sayR(r, w.replace(/（.*?）/g, "")))));
+    const B = window.NP_BJT;
+    if (B) { B.keigoVerbs.forEach((v) => [v[1], v[2]].forEach((x) => { if (x !== "—") out.push(x.split("／")[0]); })); B.vocab.forEach(([w, r]) => out.push(r)); Object.values(B.phrases).forEach((l) => l.forEach(([j]) => out.push(j))); }
     return out;
   });
   const jmd = [];
