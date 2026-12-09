@@ -3,24 +3,32 @@
   const A = window.NP_API; if (!A) return;
   const { $, esc, toast, views, main, pageHead, router } = A;
   const VER = (document.querySelector("script[src*='app.js']")?.src.split("v=")[1]) || "0";
-  // cùng quy tắc chia kho với sw.js
-  function cacheFor(pathname) {
-    const m = /\/(audio\/w|audio|dict|kvg|vendor|icons)\/(.+)$/.exec(pathname); if (!m) return null;
-    const name = m[2]; let h = 0; for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-    if (m[1] === "audio/w") return "np-aw-" + (h % 32);
-    if (m[1] === "audio") return "np-a-" + (h % 8);
-    if (m[1] === "dict") return "np-dict-" + (h % 2);
-    if (m[1] === "kvg") return "np-kvg-" + (h % 8);
-    if (m[1] === "vendor") return "np-ocr";
-    return "np-misc";
+  /* Dữ liệu offline lớn nằm trong IndexedDB "np-data" (khóa = pathname) — xem ghi chú đầu sw.js. */
+  let DBP = null;
+  const db = () => DBP || (DBP = new Promise((ok, no) => { const r = indexedDB.open("np-data", 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); DBP = null; }; ok(r.result); }; r.onerror = () => { DBP = null; no(r.error); }; }));
+  const txDone = (tx) => new Promise((ok, no) => { tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error); });
+  async function idbPutMany(list) { if (!list.length) return; const tx = (await db()).transaction("f", "readwrite"), st = tx.objectStore("f"); list.forEach(([k, v]) => st.put(v, k)); return txDone(tx); }
+  async function idbKeys() { const d = await db(); return new Promise((ok, no) => { const q = d.transaction("f").objectStore("f").getAllKeys(); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); }
+  const packPaths = (p) => p.files.map((f) => new URL(p.dir + f, location.href).pathname);
+  let KEYS = null; // tập khóa đã có (đọc một lần khi mở trang “Cài ứng dụng”)
+  async function cachedSet() { if (!KEYS) KEYS = new Set(await idbKeys()); return KEYS; }
+  /* Chuyển dữ liệu từ kho Cache Storage cũ sang IndexedDB (một lần, chạy ngầm, làm tiếp được nếu bị ngắt). */
+  const OLD_RE = /^np-(aw|a|dict|kvg)-\d+$|^np-ocr$/;
+  async function migrate() {
+    if (!("caches" in window) || !("indexedDB" in window) || A.store.get("nihongoPro.idbMigrated", false)) return;
+    const names = (await caches.keys()).filter((k) => OLD_RE.test(k));
+    for (const n of names) {
+      const c = await caches.open(n), reqs = await c.keys();
+      for (let i = 0; i < reqs.length; i += 40) {
+        const part = await Promise.all(reqs.slice(i, i + 40).map(async (r) => { const res = await c.match(r); return res ? [new URL(r.url).pathname, { b: await res.blob(), t: res.headers.get("Content-Type") || "" }] : null; }));
+        await idbPutMany(part.filter(Boolean));
+      }
+      await caches.delete(n);
+    }
+    A.store.set("nihongoPro.idbMigrated", true); KEYS = null;
+    if (names.length && location.hash.startsWith("#/app")) views.app();
   }
-  const groupByCache = (urls) => { const g = new Map(); urls.forEach((u) => { const k = cacheFor(new URL(u).pathname); if (!g.has(k)) g.set(k, []); g.get(k).push(u); }); return g; };
-  const packURLs = (p) => p.files.map((f) => new URL(p.dir + f, location.href).href);
-  async function cachedSet(p) {
-    const have = new Set();
-    for (const [k] of groupByCache(packURLs(p))) { if (!(await caches.has(k))) continue; (await (await caches.open(k)).keys()).forEach((r) => have.add(r.url)); }
-    return have;
-  }
+  window.addEventListener("load", () => setTimeout(() => migrate().catch(() => {}), 8000));
   const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   let installEvt = null, waitingSW = null;
@@ -58,18 +66,17 @@
   let OFF = null, busy = null;
   const mb = (b) => (b / 1e6).toFixed(b < 1e7 ? 1 : 0) + " MB";
   async function loadOff() { if (!OFF) OFF = await fetch("offline.json?v=" + VER).then((r) => r.json()); return OFF; }
-  async function cachedCount(p) { const have = await cachedSet(p); return packURLs(p).filter((u) => have.has(u)).length; }
+  async function cachedCount(p) { const have = await cachedSet(); return packPaths(p).filter((u) => have.has(u)).length; }
   async function downloadPack(p, onProg) {
-    const have = await cachedSet(p), opened = new Map();
-    const cOf = async (u) => { const k = cacheFor(new URL(u).pathname); if (!opened.has(k)) opened.set(k, await caches.open(k)); return opened.get(k); };
-    const todo = packURLs(p).filter((u) => !have.has(u));
+    const have = await cachedSet();
+    const todo = packPaths(p).filter((u) => !have.has(u));
     let done = p.files.length - todo.length, fail = 0, i = 0;
     onProg(done, fail);
     const worker = async () => {
       while (i < todo.length) {
         if (busy && busy.cancel) return;
         const u = todo[i++];
-        try { const r = await fetch(u, { cache: "no-cache" }); if (!r.ok) throw 0; await (await cOf(u)).put(u, r); done++; } catch (_) { fail++; }
+        try { const r = await fetch(u, { cache: "no-cache" }); if (!r.ok) throw 0; const b = await r.blob(); await idbPutMany([[u, { b, t: r.headers.get("Content-Type") || "" }]]); have.add(u); done++; } catch (_) { fail++; }
         if ((done + fail) % 25 === 0 || i >= todo.length) onProg(done, fail);
       }
     };
@@ -78,7 +85,8 @@
     return fail;
   }
   async function removePack(p) {
-    for (const [k, urls] of groupByCache(packURLs(p))) { if (!(await caches.has(k))) continue; const c = await caches.open(k); for (const u of urls) await c.delete(u); }
+    const tx = (await db()).transaction("f", "readwrite"), st = tx.objectStore("f"), have = await cachedSet();
+    packPaths(p).forEach((k) => { st.delete(k); have.delete(k); }); await txDone(tx);
   }
   async function storageLine() {
     if (!navigator.storage || !navigator.storage.estimate) return "";
@@ -88,7 +96,7 @@
 
   /* ---------- trang Cài ứng dụng & offline ---------- */
   views.app = async () => {
-    const swOK = "serviceWorker" in navigator && "caches" in window;
+    const swOK = "serviceWorker" in navigator && "caches" in window && "indexedDB" in window;
     main(`${pageHead("APP", "Cài ứng dụng & dùng offline", "Cài Nihongo Pro lên màn hình chính như một ứng dụng: mở nhanh, toàn màn hình, học được cả khi không có mạng.")}
     <article class="content-card"><h2>📲 Cài lên thiết bị</h2>
       ${standalone() ? `<p>✅ Bạn đang dùng Nihongo Pro dạng ứng dụng.</p>` : isIOS ? `
