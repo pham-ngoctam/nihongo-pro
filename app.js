@@ -477,7 +477,7 @@ views.home = () => {
   const lv = currentLevel();
   const due = Object.values(P.srs).filter((c) => c.due <= Date.now()).length;
   main(`
-  <section class="hero"><div><span class="eyebrow">こんにちは、${esc(activeProfile().name)} ${esc(activeProfile().avatar)}</span><h1>Từ bảng chữ cái<br>đến JLPT N1</h1>
+  <section class="hero"><div><span class="eyebrow">${(h=>h>=4&&h<11?"おはようございます":h>=11&&h<18?"こんにちは":"こんばんは")(new Date().getHours())}、${esc(activeProfile().name)} ${esc(activeProfile().avatar)}</span><h1>Từ bảng chữ cái<br>đến JLPT N1</h1>
   <p>Lộ trình rõ ràng, giải thích bằng tiếng Việt, tra từ – phân tích văn bản, luyện nghe đọc và thi thử JLPT có hẹn giờ, chấm điểm.</p>
   <div class="inline-actions left"><a class="primary-btn" href="#/path">Học tiếp ${lv === "START" ? "Nhập môn" : lv} →</a><a class="ghost-btn" href="#/exam">Thi thử JLPT</a></div></div>
   <div class="hero-art" aria-hidden="true">あ<br><span>日</span></div></section>
