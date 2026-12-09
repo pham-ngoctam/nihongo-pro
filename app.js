@@ -947,6 +947,101 @@ function srsSession(queue) {
   show();
 }
 
+/* ---------- Đáp án nhiễu "giống thật" (dùng chung cho mọi câu trắc nghiệm tự sinh) ----------
+   Đáp án nhiễu rút ngẫu nhiên thì khác hẳn đáp án đúng (độ dài, okurigana, kiểu chữ) → người học đoán được.
+   - fakeReadings: cách đọc sai kiểu đề JLPT (âm đục/trong, trường âm, っ, âm ghép, ん, âm On khác của chữ), giữ okurigana.
+   - pickSimilar: chọn từ/nghĩa giống đáp án nhất (độ dài, chữ chung, kiểu chữ, đuôi), loại từ đồng nghĩa. */
+const DX = (() => {
+  const VO = { か: "が", き: "ぎ", く: "ぐ", け: "げ", こ: "ご", さ: "ざ", し: "じ", す: "ず", せ: "ぜ", そ: "ぞ", た: "だ", ち: "ぢ", つ: "づ", て: "で", と: "ど", は: "ば", ひ: "び", ふ: "ぶ", へ: "べ", ほ: "ぼ" };
+  const UNV = {}; Object.entries(VO).forEach(([a, b]) => { UNV[b] = a; }); Object.assign(UNV, { ぱ: "は", ぴ: "ひ", ぷ: "ふ", ぺ: "へ", ぽ: "ほ" });
+  const PV = { は: "ぱ", ひ: "ぴ", ふ: "ぷ", へ: "ぺ", ほ: "ぽ", ば: "ぱ", び: "ぴ", ぶ: "ぷ", べ: "ぺ", ぼ: "ぽ" };
+  const VW = {}; ["あかがさざただなはばぱまやらわゃ", "いきぎしじちぢにひびぴみり", "うくぐすずつづぬふぶぷむゆるゅ", "えけげせぜてでねへべぺめれ", "おこごそぞとどのほぼぽもよろをょ"].forEach((row, v) => { for (const c of row) VW[c] = v; });
+  const vowelOf = (c) => VW[c] ?? -1;
+  const SOKU_OK = /[かきくけこさしすせそたちつてとぱぴぷぺぽ]/;
+  const isK = (ch) => /[一-鿿㐀-䶿々〆ヶ]/.test(ch);
+  const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function align(word, reading) {
+    const R = []; for (const ch of word) { const k = isK(ch), l = R[R.length - 1]; if (l && l.k === k) l.s += ch; else R.push({ k, s: ch }); }
+    if (!R.some((r) => r.k)) return null;
+    const m = new RegExp("^" + R.map((r) => r.k ? "(.+?)" : reEsc(kataToHira(r.s))).join("") + "$").exec(kataToHira(reading));
+    if (!m) return null; let i = 1; return R.map((r) => r.k ? { k: true, s: r.s, r: m[i++] } : { k: false, r: kataToHira(r.s) });
+  }
+  // các biến thể sai của một chuỗi đọc (cách đọc phần chữ Hán)
+  function mutate(r, kanji, okuri) {
+    const out = new Set(), A = [...r], add = (s) => { if (s && s !== r) out.add(s); };
+    A.forEach((c, i) => {
+      const set = (x) => add([...A.slice(0, i), x, ...A.slice(i + 1)].join(""));
+      if (VO[c] && !/[ぢづ]/.test(VO[c])) set(VO[c]); if (UNV[c]) set(UNV[c]); if (PV[c] && i > 0) set(PV[c]);
+      const nx = A[i + 1], pv = A[i - 1], v = vowelOf(c);
+      // trường âm: thêm/bớt う (hàng o, u), い (hàng e)
+      if (nx === "う" && (v === 4 || v === 2) && c !== "う") add([...A.slice(0, i + 1), ...A.slice(i + 2)].join(""));
+      else if (nx === "い" && v === 3) add([...A.slice(0, i + 1), ...A.slice(i + 2)].join(""));
+      else if ((/[ゅょ]/.test(c) || (v === 4 && i === A.length - 1 && i > 0)) && nx !== "う") add([...A.slice(0, i + 1), "う", ...A.slice(i + 1)].join(""));
+      // âm ghép: ゃゅょ ⇄
+      if (/[ゃゅょ]/.test(c)) { (nx === "う" ? "ゅょ" : "ゃゅょ").split("").forEach((y) => y !== c && set(y)); if (nx !== "う") add([...A.slice(0, i), ...A.slice(i + 1)].join("")); }
+      else if (/[きしちにひみりぎじびぴ]/.test(c) && A.length <= 2 && !/[ゃゅょ]/.test(nx || "")) add([...A.slice(0, i + 1), "ょ", ...A.slice(i + 1)].join(""));
+      // っ: thêm/bớt
+      if (c === "っ") add([...A.slice(0, i), ...A.slice(i + 1)].join(""));
+      else if (i > 0 && SOKU_OK.test(c) && !/[っんーうい ゃゅょ]/.test(pv)) add([...A.slice(0, i), "っ", ...A.slice(i)].join(""));
+      // ん: bớt
+      if (c === "ん" && i > 0) add([...A.slice(0, i), ...A.slice(i + 1)].join(""));
+    });
+    // âm khác của chính chữ Hán (một chữ): có okurigana → âm Kun khác, ghép chữ Hán → âm On khác
+    if (kanji && [...kanji].length === 1 && KANJI_MAP[kanji]) {
+      const K = KANJI_MAP[kanji], src = okuri ? K.kun : K.on;
+      String(src || "").split(/[・、,\s]+/).filter((x) => !okuri || /[（(.]/.test(x)).map((x) => kataToHira(x.replace(/[（(.].*$/, "").replace(/[\-－]/g, ""))).filter((x) => x && /^[ぁ-ゖ]+$/.test(x) && Math.abs(x.length - r.length) <= 1).forEach(add);
+    }
+    return [...out].filter((s) => !/^[ゃゅょっんーぁぃぅぇぉ]/.test(s) && !/っ$/.test(s) && !/っっ|んん/.test(s));
+  }
+  // cách đọc sai, cùng okurigana & độ dài gần bằng
+  function fakeReadings(word, reading, n = 3, realOthers = []) {
+    const hr = kataToHira(reading), parts = align(word, reading), cand = new Map();
+    const push = (s, w) => { if (s !== hr && !cand.has(s)) cand.set(s, w); };
+    if (parts) {
+      parts.forEach((p, i) => { if (!p.k) return; mutate(p.r, p.s, parts[i + 1] && !parts[i + 1].k).forEach((m) => push(parts.map((q, j) => j === i ? m : q.r).join(""), 1)); });
+      // chỉ khi thiếu: hai lỗi cùng lúc
+      if (cand.size < n) [...cand.keys()].forEach((s) => { const p2 = align(word, s); if (p2) p2.forEach((p, i) => { if (p.k) sample(mutate(p.r), 1).forEach((m) => push(p2.map((q, j) => j === i ? m : q.r).join(""), -1)); }); });
+    } else mutate(hr).forEach((m) => push(m, 1));
+    const ok = [...cand.entries()].filter(([s]) => Math.abs([...s].length - [...hr].length) <= 2 && !realOthers.includes(s));
+    const pick = ok.map(([s, w]) => [s, w + Math.random()]).sort((a, b) => b[1] - a[1]).slice(0, n).map((x) => x[0]);
+    return pick;
+  }
+  const len = (s) => [...String(s)].length;
+  const kind = (s) => /[一-鿿々]/.test(s) ? "k" : /^[ァ-ヺー・]+$/.test(s) ? "kata" : /^[ぁ-ゖー]+$/.test(s) ? "hira" : /[ぁ-ゖァ-ヺ]/.test(s) ? "jp" : "lat";
+  const words = (s) => fold(String(s)).split(/[^a-z0-9ぁ-ゖァ-ヺ一-鿿]+/).filter((w) => w.length > 1);
+  const head = (s) => fold(String(s)).split(/[;,，、。.()（）/]/)[0].replace(/\s+/g, " ").trim();
+  function score(a, b) {
+    let s = 0; const la = len(a), lb = len(b), ka = kind(a), kb = kind(b);
+    s -= Math.min(6, Math.abs(la - lb)) * (ka === "lat" ? 0.35 : 1.2);
+    if (ka === kb) s += 2;
+    if (ka !== "lat") {
+      const ca = new Set(a); for (const ch of new Set(b)) if (ca.has(ch)) s += /[一-鿿]/.test(ch) ? 1.5 : 0.6;
+      const ta = a.replace(/[一-鿿々]/g, "K"), tb = b.replace(/[一-鿿々]/g, "K");
+      if (ta.slice(-1) === tb.slice(-1)) s += 1.5; // cùng đuôi (okurigana)
+      if (ta.replace(/[^K]/g, "").length === tb.replace(/[^K]/g, "").length) s += 1;
+    } else {
+      const wa = new Set(words(a)); words(b).forEach((w) => { if (wa.has(w)) s += 0.8; });
+      if (/[;,(（]/.test(a) === /[;,(（]/.test(b)) s += 0.8;
+      const na = String(a).split(/\s+/).length, nb = String(b).split(/\s+/).length; s -= Math.min(4, Math.abs(na - nb)) * 0.8;
+    }
+    return s;
+  }
+  /* chọn n đáp án nhiễu giống `target` nhất từ `pool` (chuỗi hoặc đối tượng).
+     opt.key(x) → chuỗi hiển thị; opt.bad(x) → true nếu phải loại (vd. đồng nghĩa); ngẫu nhiên trong nhóm giống nhất. */
+  function pickSimilar(target, pool, n = 3, opt = {}) {
+    const key = opt.key || ((x) => x), seen = new Set([String(target)]), th = head(target), list = [];
+    for (const x of pool) {
+      const k = String(key(x)); if (!k || seen.has(k)) continue; seen.add(k);
+      if (opt.bad && opt.bad(x)) continue;
+      if (kind(target) === "lat" && (head(k) === th || (th.length > 2 && head(k).includes(th)) || (head(k).length > 2 && th.includes(head(k))))) continue; // nghĩa trùng/gần trùng
+      list.push([k, score(String(target), k) + Math.random() * (opt.jitter ?? 2)]);
+    }
+    return list.sort((a, b) => b[1] - a[1]).slice(0, n).map((x) => x[0]);
+  }
+  const sameMean = (a, b) => head(a) === head(b);
+  return { fakeReadings, pickSimilar, mutate, align, sameMean };
+})();
+
 /* Luyện tập trắc nghiệm */
 // "từ（cách đọc）" — bỏ phần cách đọc khi từ vốn viết bằng kana (あなた（あなた）)
 const wr = (w, r) => !r || r === w || !hasKanji(w) ? w : `${w}（${r}）`;
@@ -955,19 +1050,22 @@ function vocabQ(w, pool, mode) {
   // hỏi cách đọc chỉ có nghĩa khi từ có chữ Hán; từ kana/katakana → hỏi nghĩa
   if (mode === "read" && !hasKanji(word)) mode = "mean";
   if (mode === "read") {
-    const others = pool.filter((x) => x[1] !== reading && x[0] !== word && hasKanji(x[0])).map((x) => x[1]);
-    return { q: `Cách đọc của <span class="jp-big">${esc(word)}</span> là?`, c: [reading, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), html: true };
+    const fakes = DX.fakeReadings(word, reading, 3);
+    if (fakes.length < 3) fakes.push(...DX.pickSimilar(reading, pool.filter((x) => x[0] !== word && hasKanji(x[0])).map((x) => x[1]), 3 - fakes.length, { bad: (x) => fakes.includes(x) }));
+    return { q: `Cách đọc của <span class="jp-big">${esc(word)}</span> là?`, c: [reading, ...fakes], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), html: true };
   }
   if (mode === "listen") {
-    const others = pool.filter((x) => x[0] !== word && x[1] !== reading).map((x) => x[0]);
-    return { q: `🎧 Nghe và chọn từ đúng`, c: [word, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), autoSay: true, html: true };
+    // từ có cách đọc nghe gần giống (không trùng âm)
+    const cand = pool.filter((x) => x[0] !== word && kataToHira(x[1]) !== kataToHira(reading)), byR = new Map(cand.map((x) => [x[1], x[0]]));
+    const others = DX.pickSimilar(reading, [...byR.keys()], 3).map((r) => byR.get(r));
+    return { q: `🎧 Nghe và chọn từ đúng`, c: [word, ...others], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), autoSay: true, html: true };
   }
   if (mode === "jp") {
-    const others = pool.filter((x) => x[2] !== mean && x[0] !== word).map((x) => x[0]);
-    return { q: `Từ nào có nghĩa “${esc(mean)}”?`, c: [word, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, html: true };
+    const others = DX.pickSimilar(word, pool.filter((x) => x[0] !== word && x[1] !== reading), 3, { key: (x) => x[0], bad: (x) => DX.sameMean(x[2], mean) });
+    return { q: `Từ nào có nghĩa “${esc(mean)}”?`, c: [word, ...others], a: 0, ex: `${wr(word, reading)}: ${mean}`, html: true };
   }
-  const others = pool.filter((x) => x[2] !== mean && x[0] !== word).map((x) => x[2]);
-  return { q: `<span class="jp-big">${esc(word)}</span>${hasKanji(word) && reading && reading !== word ? ` <small class="muted">(${esc(reading)})</small>` : ""} nghĩa là?`, c: [mean, ...sample([...new Set(others)], 3)], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), html: true };
+  const others = DX.pickSimilar(mean, pool.filter((x) => x[0] !== word).map((x) => x[2]), 3);
+  return { q: `<span class="jp-big">${esc(word)}</span>${hasKanji(word) && reading && reading !== word ? ` <small class="muted">(${esc(reading)})</small>` : ""} nghĩa là?`, c: [mean, ...others], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), html: true };
 }
 // kind: "mean" | "which" | "fill" (bỏ trống → ngẫu nhiên)
 function grammarQ(g, pool, kind) {
@@ -979,17 +1077,17 @@ function grammarQ(g, pool, kind) {
     const others = [...new Set(pool.filter((x) => x[0] !== g[0]).map((x) => core(x[0])).filter((x) => jpOnly(x) && x !== c0 && !c0.includes(x) && !x.includes(c0)))];
     if (exs.length && others.length >= 3) {
       const ex = exs[Math.floor(Math.random() * exs.length)];
-      return { q: `Chọn từ điền vào chỗ trống:<br><span class="jp-inline">${esc(ex[0]).replace(esc(c0), '<span class="blank">　＿＿　</span>')}</span><br><small class="muted">${esc(ex[1])}</small>`, c: [c0, ...sample(others, 3)], a: 0, ex: `${g[0]}: ${g[1]} — ${ex[0]}`, html: true };
+      return { q: `Chọn từ điền vào chỗ trống:<br><span class="jp-inline">${esc(ex[0]).replace(esc(c0), '<span class="blank">　＿＿　</span>')}</span><br><small class="muted">${esc(ex[1])}</small>`, c: [c0, ...DX.pickSimilar(c0, others, 3)], a: 0, ex: `${g[0]}: ${g[1]} — ${ex[0]}`, html: true };
     }
     kind = "which";
   }
   if (kind === "mean") {
-    const others = pool.filter((x) => x[1] !== g[1]).map((x) => x[1]);
-    return { q: `Mẫu <span class="jp-big sm">${esc(g[0])}</span> có nghĩa là?`, c: [g[1], ...sample([...new Set(others)], 3)], a: 0, ex: `${g[0]}: ${g[1]}. Ví dụ: ${g[4][0][0]} — ${g[4][0][1]}`, html: true };
+    const others = DX.pickSimilar(g[1], pool.filter((x) => x[0] !== g[0]).map((x) => x[1]), 3);
+    return { q: `Mẫu <span class="jp-big sm">${esc(g[0])}</span> có nghĩa là?`, c: [g[1], ...others], a: 0, ex: `${g[0]}: ${g[1]}. Ví dụ: ${g[4][0][0]} — ${g[4][0][1]}`, html: true };
   }
   const ex = g[4][Math.floor(Math.random() * g[4].length)];
-  const others = pool.filter((x) => x[0] !== g[0] && x[1] !== g[1]).map((x) => x[0]);
-  return { q: `Câu sau dùng mẫu ngữ pháp nào?<br><span class="jp-inline">${esc(ex[0])}</span><br><small class="muted">${esc(ex[1])}</small>`, c: [g[0], ...sample([...new Set(others)], 3)], a: 0, ex: `${g[0]}: ${g[1]}`, html: true };
+  const others = DX.pickSimilar(g[0], pool.filter((x) => x[0] !== g[0] && !DX.sameMean(x[1], g[1])), 3, { key: (x) => x[0] });
+  return { q: `Câu sau dùng mẫu ngữ pháp nào?<br><span class="jp-inline">${esc(ex[0])}</span><br><small class="muted">${esc(ex[1])}</small>`, c: [g[0], ...others], a: 0, ex: `${g[0]}: ${g[1]}`, html: true };
 }
 let quizN = store.get("nihongoPro.quizN", 20);
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-quizn]"); if (!b) return; quizN = +b.dataset.quizn; store.set("nihongoPro.quizN", quizN); $$("[data-quizn]").forEach((x) => x.classList.toggle("active", x === b)); });
@@ -998,7 +1096,7 @@ views.quiz = (lv, type) => {
     const allPool = C.vocab[lv] || [], viPool = allPool.filter((w) => isVi(w[2]));
     const pool = type === "read" || viPool.length < 40 ? allPool : viPool;
     let qs = []; const N = quizN;
-    const kanjiQ = (k, kp) => ({ q: `Âm Hán Việt của <span class="jp-big">${k[0]}</span>?`, c: [k[1], ...sample([...new Set(kp.filter((x) => x[1] !== k[1]).map((x) => x[1]))], 3)], a: 0, ex: `${k[0]}: ${k[1]} — ${k[4]}. On: ${k[2]}; Kun: ${k[3] || "—"}`, html: true });
+    const kanjiQ = (k, kp) => ({ q: `Âm Hán Việt của <span class="jp-big">${k[0]}</span>?`, c: [k[1], ...DX.pickSimilar(k[1], kp.map((x) => x[1]), 3)], a: 0, ex: `${k[0]}: ${k[1]} — ${k[4]}. On: ${k[2]}; Kun: ${k[3] || "—"}`, html: true });
     if (type === "mean" || type === "read" || type === "jp" || type === "listen") qs = sample(type === "read" ? pool.filter((w) => hasKanji(w[0])) : pool, N).map((w) => vocabQ(w, pool, type));
     else if (type === "grammar") { const gp = C.grammar[lv]; qs = Array.from({ length: Math.ceil(N / gp.length) }, () => shuffle(gp.slice())).flat().slice(0, N).map((g) => grammarQ(g, gp)); }
     else if (type === "mix") {
@@ -1011,7 +1109,7 @@ views.quiz = (lv, type) => {
       });
       qs = shuffle(qs);
     }
-    else if (type === "kanji" && K[lv] && K[lv].length) { const kp = K[lv]; qs = sample(kp, N).map((k) => ({ q: `Âm Hán Việt của <span class="jp-big">${k[0]}</span>?`, c: [k[1], ...sample([...new Set(kp.filter((x) => x[1] !== k[1]).map((x) => x[1]))], 3)], a: 0, ex: `${k[0]}: ${k[1]} — ${k[4]}. On: ${k[2]}; Kun: ${k[3] || "—"}`, html: true })); }
+    else if (type === "kanji" && K[lv] && K[lv].length) { const kp = K[lv]; qs = sample(kp, N).map((k) => ({ q: `Âm Hán Việt của <span class="jp-big">${k[0]}</span>?`, c: [k[1], ...DX.pickSimilar(k[1], kp.map((x) => x[1]), 3)], a: 0, ex: `${k[0]}: ${k[1]} — ${k[4]}. On: ${k[2]}; Kun: ${k[3] || "—"}`, html: true })); }
     if (qs.length) return runQuiz({ title: `Luyện tập ${lv === "START" ? "Nhập môn" : lv}`, back: "#/quiz", qs, xp: 2, tag: `${lv}-${type}` });
   }
   lv = LEVELS.includes(lv) ? lv : ui.level;
@@ -1580,7 +1678,7 @@ $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("#
 $("#globalSearch").addEventListener("submit", (e) => { e.preventDefault(); const v = $("#globalQ").value.trim(); if (v) go("#/dict/" + encodeURIComponent(v)); });
 
 /* API cho features.js */
-window.NP_API = { sayR, realAudioCard, voiceTipCard, $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
+window.NP_API = { distract: DX, sayR, realAudioCard, voiceTipCard, $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
 
 /* ---------- khởi động ---------- */
 renderTopStats(); updateIdentity(); router(); cloud.init();

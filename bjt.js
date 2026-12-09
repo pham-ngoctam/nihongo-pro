@@ -195,7 +195,7 @@ function keigoDrill(mode) {
     const right = v[col].split("／")[0];
     const pool = [...new Set(V.flatMap((x) => [x[1], x[2]].filter((y) => y !== "—" && y !== v[col]).map((y) => y.split("／")[0])))].filter((y) => !v[1].includes(y) && !v[2].includes(y));
     const wrongOther = v[col === 1 ? 2 : 1] !== "—" ? v[col === 1 ? 2 : 1].split("／")[0] : null;
-    const c = [right, ...(wrongOther ? [wrongOther] : []), ...sample(pool, wrongOther ? 2 : 3)];
+    const c = [right, ...(wrongOther ? [wrongOther] : []), ...A.distract.pickSimilar(right, pool.filter((x) => x !== wrongOther), wrongOther ? 2 : 3)];
     return norm({ q: `「${v[0]}」（${v[3]}）の${col === 1 ? "尊敬語" : "謙譲語"}は？`, c, a: 0, ex: `${v[0]}: 尊敬語 ${v[1]} ／ 謙譲語 ${v[2]}` }, { type: "D1" });
   });
   practice({ title: `Kính ngữ · ${mode === "kenjo" ? "謙譲語 (khiêm nhường)" : "尊敬語 (tôn kính)"}`, back: "#/bjt/keigo", items, tag: "BJT-keigo-" + mode });
@@ -215,10 +215,10 @@ function pageKeigo() {
 function vocabQuiz(cat, mode) {
   const L = D.vocab, src = cat ? L.filter((x) => x[3] === cat) : L;
   const items = sample(src, Math.min(10, src.length)).map(([w, r, m]) => {
-    const others = (f, v) => sample([...new Set(L.map(f).filter((x) => x !== v))], 3);
-    if (mode === "jp") return norm({ q: `「${m}」は日本語で？`, c: [w, ...others((x) => x[0], w)], a: 0, ex: `${w}（${r}）: ${m}` }, { type: "D1" });
-    if (mode === "read") return norm({ q: `「${w}」の読み方は？`, c: [r, ...others((x) => x[1], r)], a: 0, ex: `${w}（${r}）: ${m}` }, { type: "D1" });
-    return norm({ q: `「${w}」の意味は？`, c: [m, ...others((x) => x[2], m)], a: 0, ex: `${w}（${r}）: ${m}` }, { type: "D1" });
+    const X = A.distract;
+    if (mode === "jp") return norm({ q: `「${m}」は日本語で？`, c: [w, ...X.pickSimilar(w, L.filter((x) => x[0] !== w), 3, { key: (x) => x[0], bad: (x) => X.sameMean(x[2], m) })], a: 0, ex: `${w}（${r}）: ${m}` }, { type: "D1" });
+    if (mode === "read") { const f = X.fakeReadings(w, r, 3); if (f.length < 3) f.push(...X.pickSimilar(r, L.map((x) => x[1]), 3 - f.length, { bad: (x) => f.includes(x) })); return norm({ q: `「${w}」の読み方は？`, c: [r, ...f], a: 0, ex: `${w}（${r}）: ${m}` }, { type: "D1" }); }
+    return norm({ q: `「${w}」の意味は？`, c: [m, ...X.pickSimilar(m, L.filter((x) => x[0] !== w).map((x) => x[2]), 3)], a: 0, ex: `${w}（${r}）: ${m}` }, { type: "D1" });
   });
   practice({ title: "Từ vựng công sở" + (cat ? " · " + cat : ""), back: "#/bjt/words", items, tag: "BJT-vocab" });
 }

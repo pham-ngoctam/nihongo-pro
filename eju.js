@@ -341,10 +341,10 @@ function termQuiz(key, mode) {
   const hasK = (s) => /[\u3400-\u9fff々]/.test(s), wr = (w, r) => !r || r === w || !hasK(w) ? w : `${w}（${r}）`;
   const L = T.list, src = mode === "read" ? L.filter((x) => hasK(x[0])) : L, pick = sample(src, Math.min(10, src.length));
   const items = pick.map(([w, r, m]) => {
-    const others = (f, v) => sample([...new Set(L.map(f).filter((x) => x !== v))], 3);
-    if (mode === "jp") return norm({ q: `「${m}」は日本語で？`, c: [w, ...others((x) => x[0], w)], a: 0, ex: `${wr(w, r)}: ${m}` });
-    if (mode === "read") return norm({ q: `${w} の読み方は？`, c: [r, ...sample([...new Set(src.map((x) => x[1]).filter((x) => x !== r))], 3)], a: 0, ex: `${wr(w, r)}: ${m}` });
-    return norm({ q: `${wr(w, r)}の意味は？`, c: [m, ...others((x) => x[2], m)], a: 0, ex: `${wr(w, r)}: ${m}` });
+    const X = A.distract, rd = r.replace(/（.*?）/g, "");
+    if (mode === "jp") return norm({ q: `「${m}」は日本語で？`, c: [w, ...X.pickSimilar(w, L.filter((x) => x[0] !== w), 3, { key: (x) => x[0], bad: (x) => X.sameMean(x[2], m) })], a: 0, ex: `${wr(w, r)}: ${m}` });
+    if (mode === "read") { const f = X.fakeReadings(w.replace(/（.*?）/g, ""), rd, 3); if (f.length < 3) f.push(...X.pickSimilar(rd, src.map((x) => x[1]), 3 - f.length, { bad: (x) => f.includes(x) })); return norm({ q: `${w} の読み方は？`, c: [rd, ...f], a: 0, ex: `${wr(w, r)}: ${m}` }); }
+    return norm({ q: `${wr(w, r)}の意味は？`, c: [m, ...X.pickSimilar(m, L.filter((x) => x[0] !== w).map((x) => x[2]), 3)], a: 0, ex: `${wr(w, r)}: ${m}` });
   });
   practice({ title: "Thuật ngữ · " + T.name, back: "#/eju/terms/" + key, items, tag: "EJU-term-" + key });
 }
