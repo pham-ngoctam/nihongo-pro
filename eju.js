@@ -126,22 +126,26 @@ function startMock(key, subs) {
 }
 function runScreen() {
   if (!RUN) return A.go("#/eju/mock");
-  const S = RUN.sections[RUN.sec], it = S.items[RUN.cur], ans = S.ans[RUN.cur];
+  const S = RUN.sections[RUN.sec];
+  const itemHTML = (k) => { const it = S.items[k], prev = S.items[k - 1], same = it.passage && prev && prev.passage === it.passage;
+    return `<div class="exam-q ${S.flag[k] ? "flagged" : ""}" id="eq${k}" data-k="${k}">${qBody(same ? { ...it, passage: null } : it, k, S.items.length, { ans: S.ans[k], played: S.once && S.played[k], once: S.once })}
+    <div class="row-between"><span></span><button class="chip flag-chip ${S.flag[k] ? "flag-on" : ""}" data-ejflag>🚩 ${S.flag[k] ? "Bỏ đánh dấu" : "Xem lại"}</button></div>${choicesHTML(S.items[k], S.ans[k], false, false)}</div>`; };
+  const count = () => S.ans.filter((x) => x != null).length;
   main(`<div class="exam-top"><div><b>${esc(RUN.title)}</b><small>${esc(S.name)} · Phần ${RUN.sec + 1}/${RUN.sections.length}</small></div><div class="timer" id="ejTimer">⏱ ${fmtTime(RUN.endAt - Date.now())}</div></div>
-  <details class="marksheet" ${innerWidth > 700 ? "open" : ""}><summary>解答用紙 · Bảng trả lời (${S.ans.filter((x) => x != null).length}/${S.items.length})</summary>
-   <div class="exam-nav">${S.items.map((x, k) => `<button class="chip ${k === RUN.cur ? "current" : ""} ${S.ans[k] != null ? "answered" : ""} ${S.flag[k] ? "flagged" : ""}" data-ejgo="${k}">${k + 1}</button>`).join("")}</div></details>
-  <article class="exam-question" id="ejQ">${qBody(it, RUN.cur, S.items.length, { ans, played: S.once && S.played[RUN.cur], once: S.once })}${choicesHTML(it, ans, false, false)}</article>
-  <div class="exam-actions"><button class="secondary-btn" data-ejmove="-1" ${RUN.cur ? "" : "disabled"}>← Câu trước</button><button class="secondary-btn ${S.flag[RUN.cur] ? "flag-on" : ""}" data-ejflag>🚩 ${S.flag[RUN.cur] ? "Bỏ đánh dấu" : "Xem lại sau"}</button><button class="secondary-btn" data-ejmove="1" ${RUN.cur < S.items.length - 1 ? "" : "disabled"}>Câu sau →</button></div>
+  <details class="marksheet" ${innerWidth > 700 ? "open" : ""}><summary>解答用紙 · Bảng trả lời (<span id="ejCount">${count()}</span>/${S.items.length}) · bấm số để đến câu</summary>
+   <div class="exam-nav">${S.items.map((x, k) => `<button class="chip ${S.ans[k] != null ? "answered" : ""} ${S.flag[k] ? "flagged" : ""}" data-ejgo="${k}">${k + 1}</button>`).join("")}</div></details>
+  <article class="exam-question exam-mondai">${S.items.map((_, k) => itemHTML(k)).join("")}</article>
   <div class="exam-actions"><button class="primary-btn" data-ejend>${RUN.sec < RUN.sections.length - 1 ? "Nộp phần này & sang phần tiếp" : "Nộp bài & chấm điểm"}</button></div><div id="ejConfirm"></div>`);
+  window.scrollTo(0, 0);
   $("#main").onclick = (e) => {
     const t = e.target.closest("button"); if (!t || !RUN) return;
-    const S = RUN.sections[RUN.sec], it = S.items[RUN.cur];
-    if (t.hasAttribute("data-ejplay")) { if (S.once && S.played[RUN.cur]) return; S.played[RUN.cur] = true; playItem(it, t, S.once); return; }
-    if (t.dataset.ejpick) { S.ans[RUN.cur] = +t.dataset.ejpick; $$(".exam-choice").forEach((b) => b.classList.toggle("selected", b === t)); $$(".exam-nav .chip")[RUN.cur].classList.add("answered"); return; }
-    if (t.dataset.ejfill) { const [L, d] = t.dataset.ejfill.split(":"); S.ans[RUN.cur] = { ...(S.ans[RUN.cur] || {}), [L]: d }; tts.stop(); runScreen(); return; }
-    if (t.dataset.ejgo) { RUN.cur = +t.dataset.ejgo; tts.stop(); runScreen(); return; }
-    if (t.dataset.ejmove) { RUN.cur = Math.max(0, Math.min(S.items.length - 1, RUN.cur + +t.dataset.ejmove)); tts.stop(); runScreen(); return; }
-    if (t.hasAttribute("data-ejflag")) { S.flag[RUN.cur] = !S.flag[RUN.cur]; runScreen(); return; }
+    const box = t.closest("[data-k]"), k = box ? +box.dataset.k : -1, it = S.items[k];
+    const mark = () => { $(`[data-ejgo="${k}"]`)?.classList.add("answered"); $("#ejCount").textContent = count(); };
+    if (t.hasAttribute("data-ejplay")) { if (S.once && S.played[k]) return; tts.stop(); S.played[k] = true; playItem(it, t, S.once); return; }
+    if (t.dataset.ejpick) { S.ans[k] = +t.dataset.ejpick; box.querySelectorAll(".exam-choice").forEach((b) => b.classList.toggle("selected", b === t)); mark(); return; }
+    if (t.dataset.ejfill) { const [L, d] = t.dataset.ejfill.split(":"); S.ans[k] = { ...(S.ans[k] || {}), [L]: d }; box.outerHTML = itemHTML(k); mark(); return; }
+    if (t.dataset.ejgo) { $("#eq" + t.dataset.ejgo)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (t.hasAttribute("data-ejflag")) { const on = S.flag[k] = !S.flag[k]; t.classList.toggle("flag-on", on); t.textContent = "🚩 " + (on ? "Bỏ đánh dấu" : "Xem lại"); box.classList.toggle("flagged", on); $(`[data-ejgo="${k}"]`)?.classList.toggle("flagged", on); return; }
     if (t.hasAttribute("data-ejend")) { const left = S.ans.filter((x) => x == null).length; $("#ejConfirm").innerHTML = `<article class="content-card warn"><p>${left ? `Còn <b>${left}</b> câu chưa trả lời. ` : ""}${RUN.sec < RUN.sections.length - 1 ? "Sang phần tiếp thì không quay lại phần này được." : "Nộp bài và xem kết quả?"}</p><div class="inline-actions left"><button class="primary-btn" data-ejok>Xác nhận</button><button class="secondary-btn" data-ejno>Tiếp tục làm</button></div></article>`; $("#ejConfirm").scrollIntoView({ block: "center" }); return; }
     if (t.hasAttribute("data-ejok")) return nextSec();
     if (t.hasAttribute("data-ejno")) { $("#ejConfirm").innerHTML = ""; }

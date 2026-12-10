@@ -1281,51 +1281,50 @@ const furiBtn = () => `<button class="chip ${furiOn ? "active" : ""}" data-furi-
 document.addEventListener("click", (e) => {
   if (!e.target.closest("[data-furi-toggle]")) return;
   furiOn = !furiOn; store.set("nihongoPro.examFuri", furiOn);
-  if (location.hash === "#/exam/run" && RUN) examScreen(); else if (location.hash === "#/exam/result" && LAST_RESULT) examResult(...LAST_RESULT);
+  if (location.hash === "#/exam/run" && RUN) examScreen({ keep: true }); else if (location.hash === "#/exam/result" && LAST_RESULT) examResult(...LAST_RESULT);
 });
 let LAST_RESULT = null;
-function examScreen() {
+function examScreen(opt) {
   if (!RUN) return views.exam();
-  if (!window.NP_FURI && FURI_LV[RUN.level]) loadFuri(() => { if (RUN && location.hash === "#/exam/run") examScreen(); });
+  if (!window.NP_FURI && FURI_LV[RUN.level]) loadFuri(() => { if (RUN && location.hash === "#/exam/run") examScreen({ keep: true }); });
   if (location.hash !== "#/exam/run") { history.replaceState(null, "", "#/exam/run"); }
-  const S = RUN.sections[RUN.sec]; const q = S.qs[RUN.cur]; const ans = RUN.answers[RUN.sec][RUN.cur];
-  const LV = RUN.level, cF = noChoiceFuri(q) ? (x) => qHTML(x) : (x) => qF(x, LV);
-  const prevQ = S.qs[RUN.cur - 1];
-  const showInst = !prevQ || prevQ.inst !== q.inst || prevQ.type !== q.type;
-  const showPassage = q.passage && (!prevQ || prevQ.passage !== q.passage);
-  const mondaiStart = S.qs.findIndex((x) => x.no === q.no);
-  const inMondai = RUN.cur - mondaiStart + 1;
-  const isFirstOfMondai = RUN.cur === mondaiStart;
-  const pkey = RUN.sec + ":" + RUN.cur, played = !!RUN.played[pkey];
+  const keepY = opt && opt.keep && ui.examSecShown === RUN.sec + ":" + RUN.title ? window.scrollY : null;
+  const S = RUN.sections[RUN.sec], LV = RUN.level, A = RUN.answers[RUN.sec], F = RUN.flags[RUN.sec];
   const groups = []; S.qs.forEach((x, k) => { const g = groups[groups.length - 1]; if (g && g.no === x.no) g.items.push(k); else groups.push({ no: x.no, type: x.type, items: [k] }); });
-  const kana = RUN.level === "N5" || RUN.level === "N4", MON = kana ? "もんだい" : "問題", BAN = kana ? "ばん" : "番";
+  const kana = LV === "N5" || LV === "N4", MON = kana ? "もんだい" : "問題", BAN = kana ? "ばん" : "番";
   const label = (x, k) => x.ban ? x.ban : x.listen ? `${k - S.qs.findIndex((y) => y.no === x.no) + 1}${BAN}` : `${k + 1}`;
+  const hasListen = S.qs.some((x) => x.lines);
+  const qBlock = (q, k) => {
+    const cF = noChoiceFuri(q) ? (x) => qHTML(x) : (x) => qF(x, LV), ans = A[k], played = !!RUN.played[RUN.sec + ":" + k];
+    return `<div class="exam-q ${F[k] ? "flagged" : ""}" id="eq${k}">
+   <div class="q-number">${q.listen ? `<span class="qn ban">${label(q, k)}</span>` : `<span class="qn">${k + 1}</span>`}<button class="chip flag-chip ${F[k] ? "flag-on" : ""}" data-exam-flag="${k}">🚩 ${F[k] ? "Bỏ đánh dấu" : "Xem lại"}</button></div>
+   ${q.lines ? `<div class="listening-panel"><div class="inline-actions left"><button class="primary-btn" data-exam-play="${k}" ${RUN.oncePlay && played ? "disabled" : ""}>${played ? "Đã phát" : "▶ Phát âm thanh"}</button>${RUN.oncePlay ? "" : `<button class="secondary-btn" data-stop>⏹ Dừng</button>`}</div>${q.audioChoices ? `<small class="muted">Các lựa chọn chỉ được đọc, không in trên đề.</small>` : ""}</div>` : ""}
+   ${q.audioChoices ? (q.q && !q.listen ? `<p class="exam-prompt muted">（${esc(q.q)}）</p>` : "") : (/^\{\d+\}$/.test(q.q) ? "" : `<p class="exam-prompt">${qF(q.q, LV)}</p>`)}
+   <div class="exam-choices ${q.audioChoices ? "audio-only" : ""}">${q.order.map((ci, n) => `<button class="exam-choice ${ans === ci ? "selected" : ""}" data-exam-pick="${ci}" data-k="${k}"><span class="num">${n + 1}</span>${q.audioChoices ? "" : cF(q.c[ci])}</button>`).join("")}</div></div>`;
+  };
+  const body = groups.map((g) => {
+    const q0 = S.qs[g.items[0]]; let html = `<article class="exam-question exam-mondai"><div class="mondai-head"><b>${MON}${g.no}</b><span class="badge">${esc(q0.type)}</span></div>`;
+    let inst = null, pass = null;
+    g.items.forEach((k, i) => {
+      const q = S.qs[k];
+      if (q.inst && q.inst !== inst) { html += `<p class="exam-inst">${qF(q.inst, LV)}</p>`; inst = q.inst; }
+      if (i === 0 && q.rei) html += `<div class="rei"><b>（れい）</b>${qF(q.rei, LV)}</div>`;
+      if (q.passage && q.passage !== pass) { html += `<div class="exam-passage">${qF(q.passage, LV)}</div>`; pass = q.passage; }
+      html += qBlock(q, k);
+    });
+    return html + `</article>`;
+  }).join("");
   $("#main").innerHTML = `
-  <div class="exam-top"><div><b>${esc(RUN.title)}</b><small>${esc(S.name)} · Phần ${RUN.sec + 1}/${RUN.sections.length}</small></div>${FURI_LV[RUN.level] ? furiBtn() : ""}<div class="timer" id="examTimer">⏱ ${fmtTime(RUN.endAt - Date.now())}</div></div>
-  <details class="marksheet" ${(ui.msOpen ?? innerWidth > 700) ? "open" : ""}><summary>解答用紙 · Bảng trả lời (${RUN.answers[RUN.sec].filter((x) => x !== null).length}/${S.qs.length})</summary>
-  ${groups.map((g) => `<div class="ms-row"><span class="ms-no">${MON}${g.no}</span><div class="exam-nav">${g.items.map((k) => { const x = S.qs[k], a = RUN.answers[RUN.sec][k]; return `<button class="chip ${k === RUN.cur ? "current" : ""} ${a !== null ? "answered" : ""} ${RUN.flags[RUN.sec][k] ? "flagged" : ""}" data-exam-go="${k}" title="${esc(x.type)}">${label(x, k)}${a !== null ? `<i>${x.order.indexOf(a) + 1}</i>` : ""}</button>`; }).join("")}</div></div>`).join("")}</details>
-  <article class="exam-question">
-   <div class="mondai-head"><b>${MON}${q.no}</b><span class="badge">${esc(q.type)}</span></div>
-   ${q.inst ? `<p class="exam-inst ${isFirstOfMondai || (prevQ && prevQ.inst !== q.inst) ? "" : "repeat"}">${qF(q.inst, LV)}</p>` : ""}
-   ${q.rei && isFirstOfMondai ? `<div class="rei"><b>（れい）</b>${qF(q.rei, LV)}</div>` : ""}
-   ${q.passage ? `<div class="exam-passage ${showPassage ? "" : "repeat"}">${qF(q.passage, LV)}</div>` : ""}
-   <div class="q-number">${q.listen ? (q.ban || `${inMondai}${BAN}`) : `<span class="qn">${RUN.cur + 1}</span>`}</div>
-   ${q.lines ? `<div class="listening-panel"><div class="inline-actions"><button class="primary-btn" data-exam-play ${RUN.oncePlay && played ? "disabled" : ""}>${played ? "Đã phát" : "▶ Phát âm thanh"}</button>${RUN.oncePlay ? "" : `<button class="secondary-btn" data-stop>⏹ Dừng</button>`}</div>
-     <small class="muted">${RUN.oncePlay ? "Như thi thật: mỗi câu chỉ được nghe <b>một lần</b>." : "Có thể nghe lại."} ${q.audioChoices ? "Các lựa chọn chỉ được đọc, không in trên đề." : ""}</small>
-     <button class="chip" data-voice-settings>🔊 Giọng nam/nữ</button> <label class="switch tiny"><input type="checkbox" data-exam-once ${RUN.oncePlay ? "checked" : ""}> Chế độ thi thật (nghe 1 lần)</label></div>` : ""}
-   ${q.audioChoices ? `<p class="exam-prompt muted">${q.q ? "（" + esc(q.listen ? "" : q.q) + "）" : ""}</p>` : (/^\{\d+\}$/.test(q.q) ? "" : `<p class="exam-prompt">${qF(q.q, LV)}</p>`)}
-   <div class="exam-choices ${q.audioChoices ? "audio-only" : ""}">${q.order.map((ci, k) => `<button class="exam-choice ${ans === ci ? "selected" : ""}" data-exam-pick="${ci}"><span class="num">${k + 1}</span>${q.audioChoices ? "" : cF(q.c[ci])}</button>`).join("")}</div>
-  </article>
-  <div class="exam-actions">
-   <button class="secondary-btn" data-exam-move="-1" ${RUN.cur === 0 ? "disabled" : ""}>← Câu trước</button>
-   <button class="secondary-btn ${RUN.flags[RUN.sec][RUN.cur] ? "flag-on" : ""}" data-exam-flag>🚩 ${RUN.flags[RUN.sec][RUN.cur] ? "Bỏ đánh dấu" : "Xem lại sau"}</button>
-   <button class="secondary-btn" data-exam-move="1" ${RUN.cur === S.qs.length - 1 ? "disabled" : ""}>Câu sau →</button>
-  </div>
+  <div class="exam-top"><div><b>${esc(RUN.title)}</b><small>${esc(S.name)} · Phần ${RUN.sec + 1}/${RUN.sections.length}</small></div>${FURI_LV[LV] ? furiBtn() : ""}<div class="timer" id="examTimer">⏱ ${fmtTime(RUN.endAt - Date.now())}</div></div>
+  <details class="marksheet" ${(ui.msOpen ?? innerWidth > 700) ? "open" : ""}><summary>解答用紙 · Bảng trả lời (<span id="msCount">${A.filter((x) => x !== null).length}</span>/${S.qs.length}) · bấm số để đến câu</summary>
+  ${groups.map((g) => `<div class="ms-row"><span class="ms-no">${MON}${g.no}</span><div class="exam-nav">${g.items.map((k) => { const x = S.qs[k], a = A[k]; return `<button class="chip ${a !== null ? "answered" : ""} ${F[k] ? "flagged" : ""}" data-exam-go="${k}" title="${esc(x.type)}">${label(x, k)}${a !== null ? `<i>${x.order.indexOf(a) + 1}</i>` : ""}</button>`; }).join("")}</div></div>`).join("")}</details>
+  ${hasListen ? `<div class="listening-panel exam-listen-opts"><small class="muted">${RUN.oncePlay ? "Như thi thật: mỗi câu chỉ được nghe <b>một lần</b>." : "Có thể nghe lại."}</small> <button class="chip" data-voice-settings>🔊 Giọng nam/nữ</button> <label class="switch tiny"><input type="checkbox" data-exam-once ${RUN.oncePlay ? "checked" : ""}> Chế độ thi thật (nghe 1 lần)</label></div>` : ""}
+  ${body}
   <div class="exam-actions"><button class="primary-btn" data-exam-endsec>${RUN.sec < RUN.sections.length - 1 ? "Nộp phần này & sang phần tiếp" : "Nộp bài & chấm điểm"}</button></div>
   <div id="examConfirm"></div>`;
-  window.scrollTo(0, 0);
+  const same = keepY !== null; ui.examSecShown = RUN.sec + ":" + RUN.title;
+  if (same) window.scrollTo(0, keepY); else if (RUN.cur > 0 && $("#eq" + RUN.cur)) $("#eq" + RUN.cur).scrollIntoView({ block: "start" }); else window.scrollTo(0, 0);
   $(".marksheet")?.addEventListener("toggle", (e) => { ui.msOpen = e.target.open; });
-  if (!showInst) $(".exam-inst")?.classList.add("repeat");
   clearInterval(examTimer);
   examTimer = setInterval(() => {
     if (!RUN || RUN.finished) return clearInterval(examTimer);
@@ -1651,14 +1650,26 @@ document.addEventListener("click", (e) => {
   if (ds.examResume !== undefined) { examScreen(); return; }
   if (ds.examAbandon !== undefined) { RUN = null; store.del(runKey()); views.exam(); return; }
   if (RUN && !RUN.finished) {
-    if (ds.examPick) { RUN.answers[RUN.sec][RUN.cur] = +ds.examPick; saveRun(); $$(".exam-choice").forEach((b) => b.classList.toggle("selected", b === t)); $$(".exam-nav .chip")[RUN.cur].classList.add("answered"); return; }
-    if (ds.examGo) { RUN.cur = +ds.examGo; saveRun(); tts.stop(); examScreen(); return; }
-    if (ds.examMove) { RUN.cur = Math.min(Math.max(0, RUN.cur + +ds.examMove), RUN.sections[RUN.sec].qs.length - 1); saveRun(); tts.stop(); examScreen(); return; }
-    if (ds.examFlag !== undefined) { RUN.flags[RUN.sec][RUN.cur] = !RUN.flags[RUN.sec][RUN.cur]; saveRun(); examScreen(); return; }
+    if (ds.examPick) {
+      const k = +ds.k, S = RUN.sections[RUN.sec], q = S.qs[k], a = +ds.examPick;
+      const was = RUN.answers[RUN.sec][k]; RUN.answers[RUN.sec][k] = a; RUN.cur = k; saveRun();
+      $$(`#eq${k} .exam-choice`).forEach((b) => b.classList.toggle("selected", b === t));
+      const chip = $(`[data-exam-go="${k}"]`); if (chip) { chip.classList.add("answered"); chip.innerHTML = `${chip.firstChild.textContent}<i>${q.order.indexOf(a) + 1}</i>`; }
+      if (was === null) { const c = $("#msCount"); if (c) c.textContent = RUN.answers[RUN.sec].filter((x) => x !== null).length; }
+      return;
+    }
+    if (ds.examGo) { const k = +ds.examGo; RUN.cur = k; saveRun(); $("#eq" + k)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (ds.examFlag !== undefined) {
+      const k = +ds.examFlag, on = RUN.flags[RUN.sec][k] = !RUN.flags[RUN.sec][k]; saveRun();
+      t.classList.toggle("flag-on", on); t.textContent = "🚩 " + (on ? "Bỏ đánh dấu" : "Xem lại");
+      $("#eq" + k)?.classList.toggle("flagged", on); $(`[data-exam-go="${k}"]`)?.classList.toggle("flagged", on);
+      return;
+    }
     if (ds.examPlay !== undefined) {
-      const q = RUN.sections[RUN.sec].qs[RUN.cur], key = RUN.sec + ":" + RUN.cur;
+      const k = +ds.examPlay, q = RUN.sections[RUN.sec].qs[k], key = RUN.sec + ":" + k;
       if (RUN.oncePlay && RUN.played[key]) return;
-      RUN.played[key] = true; saveRun(); t.disabled = RUN.oncePlay; t.textContent = "Đang phát…";
+      tts.stop(); $$("[data-exam-play]").forEach((b) => { if (b !== t && b.textContent === "Đang phát…") b.textContent = "Đã phát"; });
+      RUN.played[key] = true; RUN.cur = k; saveRun(); t.disabled = RUN.oncePlay; t.textContent = "Đang phát…";
       const seq = q.audioChoices ? [...q.lines] : tts.listenSeq(q.lines, q.q);
       if (q.audioChoices) q.order.forEach((ci, n) => seq.push(["ナ", `${n + 1}、${q.c[ci]}`]));
       tts.dialogue(seq, () => { t.textContent = "Đã phát"; });
@@ -1670,7 +1681,7 @@ document.addEventListener("click", (e) => {
   }
   if (ds.examWrong !== undefined) { const on = t.classList.toggle("active"); $$("#reviewList .review.ok").forEach((el) => { el.hidden = on; }); t.textContent = on ? "Hiện tất cả câu" : "Chỉ hiện câu sai"; return; }
 });
-document.addEventListener("change", (e) => { const t = e.target; if (t.dataset && t.dataset.examOnce !== undefined && RUN) { RUN.oncePlay = t.checked; saveRun(); examScreen(); } });
+document.addEventListener("change", (e) => { const t = e.target; if (t.dataset && t.dataset.examOnce !== undefined && RUN) { RUN.oncePlay = t.checked; saveRun(); examScreen({ keep: true }); } });
 $("#menuBtn").addEventListener("click", () => { const open = $("#sidebar").classList.toggle("open"); $("#scrim").hidden = !open; });
 $("#scrim").addEventListener("click", () => { $("#sidebar").classList.remove("open"); $("#scrim").hidden = true; });
 $("#modalClose").addEventListener("click", () => $("#modal").close());

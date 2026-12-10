@@ -470,3 +470,13 @@ button.quick-card{text-align:left;font:inherit;cursor:pointer}
 @media (max-width:700px){.bjt-phrase{grid-template-columns:1fr}}
 .bjt-lv{font-size:18px}
 .score-big small{font-size:.45em;color:var(--muted)}
+/* Thi thử: cả phần trên một trang */
+.exam-q{padding:14px 0 6px;border-top:1px dashed var(--line);margin-top:10px;scroll-margin-top:190px}
+.exam-mondai .exam-q:first-of-type,.exam-mondai .mondai-head+.exam-q{border-top:0}
+.exam-q.flagged{background:linear-gradient(90deg,#fff6e3,transparent 60%);border-radius:10px;padding-left:8px}
+.exam-q .q-number{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.exam-q .qn.ban{width:auto;border-width:1px;font-size:14px}
+.chip.flag-chip{font-size:12px;padding:4px 10px;opacity:.75}
+.chip.flag-chip.flag-on{background:#fff1d6;color:#8a5b00;opacity:1}
+.exam-listen-opts{margin:10px 0}
+.exam-mondai .exam-passage{max-height:none}
