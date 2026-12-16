@@ -1300,7 +1300,7 @@ function examScreen(opt) {
    <div class="q-number">${q.listen ? `<span class="qn ban">${label(q, k)}</span>` : `<span class="qn">${k + 1}</span>`}<button class="chip flag-chip ${F[k] ? "flag-on" : ""}" data-exam-flag="${k}">🚩 ${F[k] ? "Bỏ đánh dấu" : "Xem lại"}</button></div>
    ${q.lines ? `<div class="listening-panel"><div class="inline-actions left"><button class="primary-btn" data-exam-play="${k}" ${RUN.oncePlay && played ? "disabled" : ""}>${played ? "Đã phát" : "▶ Phát âm thanh"}</button>${RUN.oncePlay ? "" : `<button class="secondary-btn" data-stop>⏹ Dừng</button>`}</div>${q.audioChoices ? `<small class="muted">Các lựa chọn chỉ được đọc, không in trên đề.</small>` : ""}</div>` : ""}
    ${q.audioChoices ? (q.q && !q.listen ? `<p class="exam-prompt muted">（${esc(q.q)}）</p>` : "") : (/^\{\d+\}$/.test(q.q) ? "" : `<p class="exam-prompt">${qF(q.q, LV)}</p>`)}
-   <div class="exam-choices ${q.audioChoices ? "audio-only" : ""}">${q.order.map((ci, n) => `<button class="exam-choice ${ans === ci ? "selected" : ""}" data-exam-pick="${ci}" data-k="${k}"><span class="num">${n + 1}</span>${q.audioChoices ? "" : cF(q.c[ci])}</button>`).join("")}</div></div>`;
+   <div class="exam-choices ${q.audioChoices ? "audio-only" : ""}">${q.order.map((ci, n) => `<button class="exam-choice ${ans === ci ? "selected" : ""}" data-exam-pick="${ci}" data-k="${k}"><span class="num">${n + 1}</span>${q.audioChoices ? "" : `<span>${cF(q.c[ci])}</span>`}</button>`).join("")}</div></div>`;
   };
   const body = groups.map((g) => {
     const q0 = S.qs[g.items[0]]; let html = `<article class="exam-question exam-mondai"><div class="mondai-head"><b>${MON}${g.no}</b><span class="badge">${esc(q0.type)}</span></div>`;
@@ -1614,6 +1614,7 @@ function router() {
   if (v !== "exam") clearInterval(examTimer);
   if (window.NP_EJU_LEAVE) window.NP_EJU_LEAVE(v, args);
   if (window.NP_BJT_LEAVE) window.NP_BJT_LEAVE(v, args);
+  if (window.NP_KAIWA_LEAVE) window.NP_KAIWA_LEAVE(v, args);
   const fn = views[v] || views.home;
   $$(".nav-item").forEach((n) => n.classList.toggle("active", n.getAttribute("href") === "#/" + v));
   $("#sidebar").classList.remove("open"); $("#scrim").hidden = true;
@@ -1689,7 +1690,7 @@ $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("#
 $("#globalSearch").addEventListener("submit", (e) => { e.preventDefault(); const v = $("#globalQ").value.trim(); if (v) go("#/dict/" + encodeURIComponent(v)); });
 
 /* API cho features.js */
-window.NP_API = { distract: DX, sayR, realAudioCard, voiceTipCard, $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
+window.NP_API = { furi: (t) => rubyFix(qHTML(furiMark(t, "N5", true))), loadFuri, distract: DX, sayR, realAudioCard, voiceTipCard, $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
 
 /* ---------- khởi động ---------- */
 renderTopStats(); updateIdentity(); router(); cloud.init();

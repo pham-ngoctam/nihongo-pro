@@ -217,10 +217,28 @@ def annotate(text):
     return res
 
 FIX = {'私': 'わたし', '日本': 'にほん', '日本人': 'にほんじん', '日本語': 'にほんご'}  # UniDic đôi khi cho わたくし
+# Sửa theo cụm (MeCab tách sai hoặc đọc sai theo ngữ cảnh): cụm → [(phần, cách đọc)]
+PHR = {'番号札': [('番号札', 'ばんごうふだ')], '一通': [('一通', 'いっつう')], '小麦粉': [('小麦粉', 'こむぎこ')], '世帯主': [('世帯主', 'せたいぬし')],
+       '船便': [('船便', 'ふなびん')], '三日分出': [('三日分', 'みっかぶん'), ('出', 'だ')], '十分以内': [('十分', 'じゅっぷん')], '十分ほど': [('十分', 'じゅっぷん')],
+       '日本語': [('日本語', 'にほんご')], '保険証': [('保険証', 'ほけんしょう')], '何か': [('何', 'なに')], '何が': [('何', 'なに')], '何を': [('何', 'なに')], '何も': [('何', 'なに')], '何か月': [('何か月', 'なんかげつ')]}
+def phrase_fix(s, a):
+    for key, parts in PHR.items():
+        st = s.find(key)
+        while st >= 0:
+            for sub, rd in parts:
+                p = st + key.index(sub); e = p + len(sub)
+                hit = [x for x in a if x[0] < e and x[0] + x[1] > p]
+                if hit and (hit[0][0] < p or hit[-1][0] + hit[-1][1] > e): continue  # token tràn ra ngoài cụm → bỏ qua
+                lv = min([x[3] for x in hit], default=0)
+                a = [x for x in a if x not in hit] + [(p, len(sub), rd, lv)]
+            st = s.find(key, st + 1)
+    return sorted(a)
+
 out = {}
 for s in D['strings']:
     a = annotate(s)
     a = [(o, L, FIX.get(s[o:o + L], r), lv) for o, L, r, lv in a]
+    a = phrase_fix(s, a)
     if a: out[cyrb53(s)] = ';'.join(f'{o},{L},{r},{lv}' for o, L, r, lv in a)
 with open(OUT, 'w', encoding='utf-8') as f:
     f.write('/* Furigana cho đề thi thử — tạo bằng tools/furigana (MeCab/UniDic). Không sửa tay. */\nwindow.NP_FURI=' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n')
