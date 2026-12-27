@@ -976,7 +976,7 @@ const DX = (() => {
       // trường âm: thêm/bớt う (hàng o, u), い (hàng e)
       if (nx === "う" && (v === 4 || v === 2) && c !== "う") add([...A.slice(0, i + 1), ...A.slice(i + 2)].join(""));
       else if (nx === "い" && v === 3) add([...A.slice(0, i + 1), ...A.slice(i + 2)].join(""));
-      else if ((/[ゅょ]/.test(c) || (v === 4 && i === A.length - 1 && i > 0)) && nx !== "う") add([...A.slice(0, i + 1), "う", ...A.slice(i + 1)].join(""));
+      else if ((/[ゅょ]/.test(c) || (v === 4 && i === A.length - 1 && i > 0 && !okuri)) && nx !== "う") add([...A.slice(0, i + 1), "う", ...A.slice(i + 1)].join(""));
       // âm ghép: ゃゅょ ⇄
       if (/[ゃゅょ]/.test(c)) { (nx === "う" ? "ゅょ" : "ゃゅょ").split("").forEach((y) => y !== c && set(y)); if (nx !== "う") add([...A.slice(0, i), ...A.slice(i + 1)].join("")); }
       else if (/[きしちにひみりぎじびぴ]/.test(c) && A.length <= 2 && !/[ゃゅょ]/.test(nx || "")) add([...A.slice(0, i + 1), "ょ", ...A.slice(i + 1)].join(""));
@@ -993,6 +993,20 @@ const DX = (() => {
     }
     return [...out].filter((s) => !/^[ゃゅょっんーぁぃぅぇぉ]/.test(s) && !/っ$/.test(s) && !/っっ|んん/.test(s));
   }
+  // một lỗi = thay đoạn [st, en) của cách đọc đúng bằng rep
+  const editOf = (hr, s) => { const a = [...hr], b = [...s]; let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++; let q = 0; while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++; return { st: p, en: a.length - q, rep: b.slice(p, b.length - q).join(""), s }; };
+  const valid = (s) => !/^[ゃゅょっんーぁぃぅぇぉ]/.test(s) && !/っ$/.test(s) && !/っっ|んん|っ[あいうえおなにぬねのまみむめもやゆよらりるれろわをんがぎぐげござじずぜぞだぢづでどばびぶべぼ]/.test(s);
+  function grid(hr, singles, realOthers) {
+    const a = [...hr], E = singles.map((s) => editOf(hr, s)), pairs = [];
+    E.forEach((x, i) => E.forEach((y, j) => {
+      if (j <= i) return; const [L, R] = x.st <= y.st ? [x, y] : [y, x];
+      if (L.en > R.st || (L.en === R.st && (L.st === L.en || R.st === R.en))) return; // hai lỗi phải ở hai chỗ khác nhau
+      const both = a.slice(0, L.st).join("") + L.rep + a.slice(L.en, R.st).join("") + R.rep + a.slice(R.en).join("");
+      if (both === hr || both === x.s || both === y.s || !valid(both) || realOthers.includes(both) || Math.abs([...both].length - a.length) > 2) return;
+      pairs.push([x.s, y.s, both]);
+    }));
+    return pairs.length ? shuffle(pairs)[0] : null;
+  }
   // cách đọc sai, cùng okurigana & độ dài gần bằng
   function fakeReadings(word, reading, n = 3, realOthers = []) {
     const hr = kataToHira(reading), parts = align(word, reading), cand = new Map();
@@ -1003,7 +1017,10 @@ const DX = (() => {
       if (cand.size < n) [...cand.keys()].forEach((s) => { const p2 = align(word, s); if (p2) p2.forEach((p, i) => { if (p.k) sample(mutate(p.r), 1).forEach((m) => push(p2.map((q, j) => j === i ? m : q.r).join(""), -1)); }); });
     } else mutate(hr).forEach((m) => push(m, 1));
     const ok = [...cand.entries()].filter(([s]) => Math.abs([...s].length - [...hr].length) <= 2 && !realOthers.includes(s));
-    const pick = ok.map(([s, w]) => [s, w + Math.random()]).sort((a, b) => b[1] - a[1]).slice(0, n).map((x) => x[0]);
+    // Kiểu đề JLPT "lưới 2×2": hai lỗi độc lập A, B → {đúng, A, B, A+B}. Mỗi lựa chọn khác đúng 2 lựa chọn kia ở một chỗ,
+    // nên không đoán được đáp án bằng cách tìm “điểm chung” của các lựa chọn (nếu 3 lựa chọn sai đều chỉ lệch đáp án đúng 1 chỗ thì đoán được ngay).
+    if (n === 3) { const g = grid(hr, ok.filter(([, w]) => w > 0).map(([s]) => s), realOthers); if (g) return g; }
+    const pick =ok.map(([s, w]) => [s, w + Math.random()]).sort((a, b) => b[1] - a[1]).slice(0, n).map((x) => x[0]);
     return pick;
   }
   const len = (s) => [...String(s)].length;

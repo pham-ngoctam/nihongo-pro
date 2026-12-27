@@ -519,3 +519,4 @@ button.quick-card{text-align:left;font:inherit;cursor:pointer}
 .kw-foot{margin:16px 0;gap:8px;flex-wrap:wrap}
 @media (max-width:600px){.kw-line{max-width:96%}.kw-jp{font-size:17px}}
 .kw-tipbox summary{cursor:pointer}.kw-tipbox[open] summary{margin-bottom:8px}
+[hidden]{display:none!important}
