@@ -608,7 +608,7 @@ views.lessonquiz = (lv, u) => {
   u = +u; const d = unitData(lv, u); if (!d.vocab.length) return go("#/path");
   const allV = C.vocab[lv], allG = (C.grammar[lv] || []).length >= 8 ? C.grammar[lv] : LEVELS.flatMap((l) => C.grammar[l]);
   const modes = ["mean", "read", "jp", "listen"];
-  const vq = sample(d.vocab, Math.min(LESSON_VQ, d.vocab.length)).map((w, i) => { const m = modes[i % 4]; return vocabQ(w, allV, m === "read" && !hasKanji(w[0]) ? "mean" : m); });
+  const vq = sample(d.vocab, Math.min(LESSON_VQ, d.vocab.length)).map((w, i) => { const m = modes[i % 4]; return vocabQ(w, allV, m === "read" && !hasKanji(w[0]) ? "mean" : m, lv); });
   const gq = d.grammar.flatMap((g, i) => [grammarQ(g, allG, "mean"), grammarQ(g, allG, i % 2 ? "which" : "fill")]);
   const qs = shuffle([...vq, ...gq]);
   runQuiz({ title: `${lv} · Bài ${u + 1} — Kiểm tra`, back: `#/lesson/${lv}/${u}`, qs, xp: 2, tag: `lesson ${lv}:${u}`,
@@ -1002,7 +1002,8 @@ const DX = (() => {
       if (j <= i) return; const [L, R] = x.st <= y.st ? [x, y] : [y, x];
       if (L.en > R.st || (L.en === R.st && (L.st === L.en || R.st === R.en))) return; // hai lỗi phải ở hai chỗ khác nhau
       const both = a.slice(0, L.st).join("") + L.rep + a.slice(L.en, R.st).join("") + R.rep + a.slice(R.en).join("");
-      if (both === hr || both === x.s || both === y.s || !valid(both) || realOthers.includes(both) || Math.abs([...both].length - a.length) > 2) return;
+      const nT = (t) => (t.match(/っ/g) || []).length;
+      if (both === hr || both === x.s || both === y.s || !valid(both) || nT(both) > nT(hr) + 1 || realOthers.includes(both) || Math.abs([...both].length - a.length) > 2) return;
       pairs.push([x.s, y.s, both]);
     }));
     return pairs.length ? shuffle(pairs)[0] : null;
@@ -1062,27 +1063,39 @@ const DX = (() => {
 /* Luyện tập trắc nghiệm */
 // "từ（cách đọc）" — bỏ phần cách đọc khi từ vốn viết bằng kana (あなた（あなた）)
 const wr = (w, r) => !r || r === w || !hasKanji(w) ? w : `${w}（${r}）`;
-function vocabQ(w, pool, mode) {
+// Người mới (Nhập môn, N5) chưa học chữ Hán: Nhập môn không hỏi cách đọc chữ Hán; N5 chỉ hỏi với từ gồm toàn chữ Hán N5 (kèm nghĩa gợi ý).
+// Thay vào đó: nghe rồi chọn cách viết hiragana đúng (luyện đọc kana). Lựa chọn từ luôn kèm cách đọc.
+const N5K = new Set((K.N5 || []).map((k) => k[0]));
+const isBeg = (lv) => lv === "START" || lv === "N5";
+const allN5Kanji = (w) => [...w].filter((ch) => hasKanji(ch)).every((ch) => N5K.has(ch));
+function vocabQ(w, pool, mode, lv) {
   const [word, reading, mean] = w;
   // hỏi cách đọc chỉ có nghĩa khi từ có chữ Hán; từ kana/katakana → hỏi nghĩa
   if (mode === "read" && !hasKanji(word)) mode = "mean";
+  if (mode === "read" && (lv === "START" || (lv === "N5" && !allN5Kanji(word)))) mode = "kana";
+  const beg = isBeg(lv), show = (x) => { const r = (pool.find((y) => y[0] === x) || [x, x])[1]; return !beg || !hasKanji(x) || !r || r === x ? x : lv === "START" ? `${r}（${x}）` : `${x}（${r}）`; };
+  if (mode === "kana") {
+    const rd = kataToHira(String(reading).split(/[／/・]/)[0].trim()), fakes = DX.fakeReadings(rd, rd, 3);
+    if (fakes.length < 3) fakes.push(...DX.pickSimilar(rd, pool.filter((x) => x[0] !== word && !/[／/]/.test(x[1])).map((x) => kataToHira(x[1])), 3 - fakes.length, { bad: (x) => fakes.includes(x) || x === rd }));
+    return { q: `🎧 Nghe và chọn cách viết hiragana đúng của từ “${esc(mean)}”`, c: [rd, ...fakes], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), autoSay: true, html: true, big: true };
+  }
   if (mode === "read") {
     const fakes = DX.fakeReadings(word, reading, 3);
     if (fakes.length < 3) fakes.push(...DX.pickSimilar(reading, pool.filter((x) => x[0] !== word && hasKanji(x[0])).map((x) => x[1]), 3 - fakes.length, { bad: (x) => fakes.includes(x) }));
-    return { q: `Cách đọc của <span class="jp-big">${esc(word)}</span> là?`, c: [reading, ...fakes], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), html: true };
+    return { q: `Cách đọc của <span class="jp-big">${esc(word)}</span>${beg ? ` <small class="muted">(${esc(mean)})</small>` : ""} là?`, c: [reading, ...fakes], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), html: true };
   }
   if (mode === "listen") {
     // từ có cách đọc nghe gần giống (không trùng âm)
     const cand = pool.filter((x) => x[0] !== word && kataToHira(x[1]) !== kataToHira(reading)), byR = new Map(cand.map((x) => [x[1], x[0]]));
     const others = DX.pickSimilar(reading, [...byR.keys()], 3).map((r) => byR.get(r));
-    return { q: `🎧 Nghe và chọn từ đúng`, c: [word, ...others], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), autoSay: true, html: true };
+    return { q: `🎧 Nghe và chọn từ đúng`, c: [word, ...others].map(show), a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), autoSay: true, html: true };
   }
   if (mode === "jp") {
     const others = DX.pickSimilar(word, pool.filter((x) => x[0] !== word && x[1] !== reading), 3, { key: (x) => x[0], bad: (x) => DX.sameMean(x[2], mean) });
-    return { q: `Từ nào có nghĩa “${esc(mean)}”?`, c: [word, ...others], a: 0, ex: `${wr(word, reading)}: ${mean}`, html: true };
+    return { q: `Từ nào có nghĩa “${esc(mean)}”?`, c: [word, ...others].map(show), a: 0, ex: `${wr(word, reading)}: ${mean}`, html: true };
   }
   const others = DX.pickSimilar(mean, pool.filter((x) => x[0] !== word).map((x) => x[2]), 3);
-  return { q: `<span class="jp-big">${esc(word)}</span>${hasKanji(word) && reading && reading !== word ? ` <small class="muted">(${esc(reading)})</small>` : ""} nghĩa là?`, c: [mean, ...others], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), html: true };
+  return { q: lv === "START" && hasKanji(word) && reading && reading !== word ? `<span class="jp-big">${esc(reading)}</span> <small class="muted">(${esc(word)})</small> nghĩa là?` : `<span class="jp-big">${esc(word)}</span>${hasKanji(word) && reading && reading !== word ? ` <small class="muted">(${esc(reading)})</small>` : ""} nghĩa là?`, c: [mean, ...others], a: 0, ex: `${wr(word, reading)}: ${mean}`, say: sayR(reading, word), html: true };
 }
 // kind: "mean" | "which" | "fill" (bỏ trống → ngẫu nhiên)
 function grammarQ(g, pool, kind) {
@@ -1114,7 +1127,7 @@ views.quiz = (lv, type) => {
     const pool = type === "read" || viPool.length < 40 ? allPool : viPool;
     let qs = []; const N = quizN;
     const kanjiQ = (k, kp) => ({ q: `Âm Hán Việt của <span class="jp-big">${k[0]}</span>?`, c: [k[1], ...DX.pickSimilar(k[1], kp.map((x) => x[1]), 3)], a: 0, ex: `${k[0]}: ${k[1]} — ${k[4]}. On: ${k[2]}; Kun: ${k[3] || "—"}`, html: true });
-    if (type === "mean" || type === "read" || type === "jp" || type === "listen") qs = sample(type === "read" ? pool.filter((w) => hasKanji(w[0])) : pool, N).map((w) => vocabQ(w, pool, type));
+    if (type === "mean" || type === "read" || type === "jp" || type === "listen") qs = sample(type === "read" ? pool.filter((w) => hasKanji(w[0])) : pool, N).map((w) => vocabQ(w, pool, type, lv));
     else if (type === "grammar") { const gp = C.grammar[lv]; qs = Array.from({ length: Math.ceil(N / gp.length) }, () => shuffle(gp.slice())).flat().slice(0, N).map((g) => grammarQ(g, gp)); }
     else if (type === "mix") {
       const gp = C.grammar[lv] || [], kp = K[lv] || [], vm = ["mean", "read", "jp", "listen"];
@@ -1122,7 +1135,7 @@ views.quiz = (lv, type) => {
         const t = i % 5;
         if (t === 3 && gp.length) return grammarQ(sample(gp, 1)[0], gp);
         if (t === 4 && kp.length) return kanjiQ(sample(kp, 1)[0], kp);
-        const w = sample(pool, 1)[0], m = vm[i % 4]; return vocabQ(w, pool, m === "read" && !hasKanji(w[0]) ? "mean" : m);
+        const w = sample(pool, 1)[0], m = vm[i % 4]; return vocabQ(w, pool, m === "read" && !hasKanji(w[0]) ? "mean" : m, lv);
       });
       qs = shuffle(qs);
     }
