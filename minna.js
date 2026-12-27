@@ -241,7 +241,10 @@ function grammarTest(key) {
   // đáp án nhiễu: ngữ pháp của các bài đến bài này (đúng phạm vi đã học), thêm cùng cấp nếu thiếu
   const upto = LESSONS.filter((n) => n <= (b || a) + 3).flatMap((n) => GLESSON.get(n) || []).map((k) => A.GKEY[k]).filter(Boolean);
   const qs = G.flatMap(([k, g], i) => {
-    const lv = k.split(":")[0], pool = [...new Set([...upto, ...(A.C.grammar[lv] || [])])];
+    // bỏ khỏi đáp án nhiễu những mẫu có chung dạng với mẫu đang hỏi (～ていただけませんか ⊂ ～てもらえませんか／～ていただけませんか)
+    const core = (x) => x[0].replace(/（[^）]*）/g, "").split("／").map((t) => t.replace(/[～〜\s]/g, "")).filter((t) => t.length > 1);
+    const mine = core(g), clash = (x) => core(x).some((t) => mine.some((u) => t.includes(u) || u.includes(t)));
+    const lv = k.split(":")[0], pool = [...new Set([...upto, ...(A.C.grammar[lv] || [])])].filter((x) => x === g || !clash(x));
     return [A.grammarQ(g, pool, "mean"), A.grammarQ(g, pool, i % 2 ? "which" : "fill")];
   });
   A.runQuiz({ title: `Ngữ pháp — ${label(key)}`, back: String(key).includes("-") ? "#/minna" : `#/minna/${a}`, qs: shuffle(qs), xp: 2, tag: `minna ${label(key)} ngữ pháp`,
