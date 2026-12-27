@@ -15,12 +15,29 @@ const M = () => { const p = A.P; if (!p.minna) p.minna = {}; const m = p.minna; 
   return m; };
 
 /* ---------- dữ liệu ---------- */
-const parse = (n) => String(RAW[n] || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l, i) => {
-  const [r, k, m] = l.split("|"); return { id: `${n}:${r.trim()}|${(k || "").trim()}`, n: +n, r: r.trim(), k: (k || "").trim(), m: (m || "").trim() };
+/* Ký hiệu như trong sách:
+   ［お］土産 → có thể lược ; 撮ります［写真を～］ → ngữ cảnh (không phải gõ) ; だれ（どなた）→ cách nói khác ; 夫／主人 → gõ một trong các từ */
+const CTX = /［([^］]*[～〜][^］]*)］/g;
+const ctxOf = (s) => [...String(s || "").matchAll(CTX)].map((m) => m[1]).join(" ");
+const clean = (s) => String(s).replace(/[\s　～〜－ー「」『』。、？！?!…・]/g, (c) => c === "ー" ? c : "").replace(/^ー+/, ""); // ー個 = －個 (chỗ trống cho số)
+function expand(s) {
+  s = String(s || "").replace(CTX, "").trim(); if (!s) return [];
+  const alts = [];
+  s = s.replace(/（([^）]*)）/g, (_, x) => { if (!/[０-９0-9／/]/.test(x)) alts.push(x); return ""; });
+  const opt = (t) => { const m = /［([^］]*)］/.exec(t); if (!m) return [t]; const w = opt(t.replace(m[0], m[1])), wo = opt(t.replace(m[0], "")); return m[1] === "な" ? [...wo, ...w] : [...w, ...wo]; }; // 静か［な］: dạng chính là しずか
+  const out = [s, ...alts].flatMap((x) => x.split(/[／/]/)).flatMap(opt).map(clean).filter(Boolean);
+  return [...new Set(out)];
+}
+const parse = (n) => String(RAW[n] || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+  let [r, k, m] = l.split("|"); r = r.trim(); k = (k || "").trim(); m = (m || "").trim();
+  const proper = m.startsWith("@"); if (proper) m = m.slice(1).trim();
+  return mk({ id: `${n}:${r}|${k}`, n: +n, r, k, m, proper });
 }).filter((x, i, a) => x.r && x.m && a.findIndex((y) => y.r === x.r && y.k === x.k) === i);
+// pr/pk: cách đọc / cách viết chính (bỏ ký hiệu) ; ctx: ngữ cảnh dùng
+function mk(w) { w.rs = expand(w.r); w.ks = expand(w.k); w.pr = w.rs[0] || clean(w.r); w.pk = w.ks[0] || ""; w.ctx = ctxOf(w.k) || ctxOf(w.r); return w; }
 const BOOK = {}; Object.keys(RAW).forEach((n) => { BOOK[n] = parse(n); });
 const LESSONS = Object.keys(RAW).map(Number).sort((a, b) => a - b);
-const custom = (n) => (M().custom[n] || []).map((x, i) => ({ id: `${n}:u:${x[0]}|${x[1] || ""}`, ci: i, n: +n, r: x[0], k: x[1] || "", m: x[2], mine: true }));
+const custom = (n) => (M().custom[n] || []).map((x, i) => mk({ id: `${n}:u:${x[0]}|${x[1] || ""}`, ci: i, n: +n, r: x[0], k: x[1] || "", m: x[2], mine: true }));
 const wordsOf = (n) => [...(BOOK[n] || []), ...custom(n)];
 // "1-5" | "3" | "miss"
 function wordsOfRange(key) {
@@ -28,15 +45,13 @@ function wordsOfRange(key) {
   const [a, b] = String(key).split("-").map(Number); return LESSONS.filter((n) => n >= a && n <= (b || a)).flatMap(wordsOf);
 }
 const label = (key) => key === "miss" ? "Từ hay sai" : String(key).includes("-") ? `Bài ${key.replace("-", "–")}` : `Bài ${key}`;
-const shown = (w) => w.k || w.r;                         // cách viết hiển thị
-const strip = (s) => String(s).replace(/[～〜]/g, "").replace(/\s+/g, "");
-// [お]てら → おてら, てら ; 茶色 / ちゃいろ
-const variants = (s) => { s = strip(s); if (!s) return []; const m = /\[([^\]]*)\]/.exec(s); if (!m) return [s]; return [...variants(s.replace(m[0], m[1])), ...variants(s.replace(m[0], ""))]; };
+const shown = (w) => w.pk || w.pr;                       // cách viết chính
+const testable = (w) => !w.proper;                        // tên riêng: chỉ hiện trong bảng, không kiểm tra
 const VOW = {}; ["あかさたなはまやらわがざだばぱぁゃ", "いきしちにひみりぎじぢびぴぃ", "うくすつぬふむゆるぐずづぶぷぅゅゔ", "えけせてねへめれげぜでべぺぇ", "おこそとのほもよろをごぞどぼぽぉょ"].forEach((row, i) => [...row].forEach((c) => { VOW[c] = "あいうえお"[i]; }));
 // ノート = のおと, えっ = え: trường âm "ー" đổi thành nguyên âm đứng trước, bỏ っ cuối từ
 const norm = (s) => { const h = kataToHira(String(s).normalize("NFKC").replace(/[\s　。、．，,.!！?？'’]/g, "").replace(/[～〜]/g, "")).toLowerCase().replace(/[-－]/g, "ー");
   let o = ""; for (const c of h) o += c === "ー" && VOW[o.slice(-1)] ? VOW[o.slice(-1)] : c; return o.replace(/っ$/, "").replace(/[ぁぃぅぇぉ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 1)); };
-const accepted = (w) => new Set([...variants(w.r), ...variants(w.k)].map(norm).filter(Boolean));
+const accepted = (w) => new Set([...w.rs, ...w.ks].map(norm).filter(Boolean));
 function guesses(input) {
   const t = String(input).trim(); if (!t) return [];
   const r = t.toLowerCase().replace(/[,.!?;:、。！？]/g, " ").replace(/\s+/g, "");
@@ -46,7 +61,7 @@ function guesses(input) {
     const forms = new Set([base, base.replace(/[āâ]/g, "aa").replace(/[īî]/g, "ii").replace(/[ūû]/g, "uu").replace(/[ēê]/g, "ee").replace(/[ōô]/g, "ou"), base.replace(/[āâ]/g, "aa").replace(/[īî]/g, "ii").replace(/[ūû]/g, "uu").replace(/[ēê]/g, "ei").replace(/[ōô]/g, "oo")]);
     [...forms].forEach((f) => { if (/[td]i/.test(f)) forms.add(f.replace(/ti/g, "thi").replace(/di/g, "dhi")); });
     const out = new Set(); forms.forEach((f) => { const v = romajiVariants(f); [...(v.main || []), ...(v.long || [])].forEach((x) => out.add(norm(x))); const k = A.romajiToKana(f); if (k) out.add(norm(k)); });
-    return [...out];
+    out.add(norm(t)); return [...out];               // CD, ATM… gõ nguyên chữ cái
   }
   return [norm(t)];
 }
@@ -63,8 +78,12 @@ function meanOk(input, m) {
   const t = vnorm(input, noTone);
   return parts.some((p) => p === t || (t.length >= 4 && t.length * 2 >= p.length && (" " + p + " ").includes(" " + t + " ")) || (t.length >= 3 && (p.replace(/^(cái|con|người|sự|việc|cuộc|quả|chiếc|tờ|bức|môn|ngôi|ông|bà) /, "") === t.replace(/^(cái|con|người|sự|việc|cuộc|quả|chiếc|tờ|bức|môn|ngôi|ông|bà) /, ""))));
 }
-const say = (w) => { const r = variants(w.r)[0] || w.r; tts.stop(); tts.say(A.sayR(r, shown(w))); };
-const rubyOf = (w) => w.k && hasK(w.k) ? A.ruby(strip(w.k.replace(/\[|\]/g, "")), strip(w.r.replace(/\[|\]/g, ""))) : esc(w.r);
+// câu có chỗ trống ở giữa (こちらは ～さんです) → đọc ngắt nghỉ ở chỗ trống
+const spoken = (w) => { const t = String(w.r).replace(CTX, "").replace(/（[^）]*）/g, "").split(/[／/]/)[0].replace(/［な］/g, "").replace(/[［］「」…・\s　]/g, "").replace(/^[～〜－ー]+|[～〜－]+$/g, "").replace(/[～〜－]+/g, "、").replace(/[。？！]+$/, ""); return t || w.pr; };
+const sayText = (w) => spoken(w);
+const say = (w) => { tts.stop(); tts.say(sayText(w)); };
+const rubyOf = (w) => hasK(w.pk) ? A.ruby(w.pk, w.pr) : esc(w.pr);
+const ctxHTML = (w) => w.ctx ? ` <span class="mn-ctx jp">［${esc(w.ctx)}］</span>` : "";
 
 /* ---------- trang danh sách bài ---------- */
 function home() {
@@ -82,7 +101,7 @@ function home() {
   </div>
   <h2>初級Ⅰ · Bài 1–25</h2><section class="mn-grid">${LESSONS.filter((n) => n <= 25).map(tile).join("")}</section>
   <h2>初級Ⅱ · Bài 26–50</h2><section class="mn-grid">${LESSONS.filter((n) => n > 25).map(tile).join("")}</section>
-  <p class="tiny muted">Danh sách từ là các từ chính của mỗi bài, sắp theo số bài của sách để học song song; nghĩa tiếng Việt do Nihongo Pro biên soạn. Nếu sách của bạn có từ chưa có ở đây, mở bài đó và bấm <b>＋ Thêm từ</b> — từ bạn thêm cũng được đưa vào bài kiểm tra. Nihongo Pro không liên kết với nhà xuất bản 3A Corporation.</p>`);
+  <p class="tiny muted">Danh sách và thứ tự từ theo sách <b>第2版</b> (đối chiếu với bộ dữ liệu cộng đồng <a href="https://github.com/vitto4/MinnaNoDS" target="_blank" rel="noopener">MinnaNoDS</a>); nghĩa tiếng Việt do Nihongo Pro biên soạn. Ký hiệu như trong sách: <span class="jp">［お］</span> có thể lược, <span class="jp">［写真を～］</span> là ngữ cảnh dùng (không cần gõ), <span class="jp">（どなた）</span> là cách nói khác — gõ cách nào cũng được. Tên riêng (công ty, địa danh… trong bài) chỉ hiện trong bảng, không đưa vào bài kiểm tra. Việc chọn từ thuộc về nhà xuất bản 3A Corporation — mục này để ôn tập <b>kèm sách</b>, Nihongo Pro không liên kết với nhà xuất bản. Thiếu từ nào thì mở bài và bấm <b>＋ Thêm từ</b>.</p>`);
   $("#mnRange").onsubmit = (e) => { e.preventDefault(); let a = Math.max(1, Math.min(50, +$("#mnA").value || 1)), b = Math.max(1, Math.min(50, +$("#mnB").value || a)); if (b < a) [a, b] = [b, a]; go(`#/minna/${a}-${b}/type`); };
 }
 
@@ -91,7 +110,7 @@ let hideMode = "";
 function lesson(n) {
   n = +n; if (!BOOK[n]) return go("#/minna");
   const W = wordsOf(n), m = M(), ks = GLESSON.get(n) || [], G = ks.map((k) => A.GKEY[k]).filter(Boolean);
-  const row = (w) => `<tr class="${w.mine ? "mine" : ""}"><td class="jp-cell mn-w">${hasK(w.k) ? esc(w.k) : esc(w.r)}</td><td class="read-cell mn-r">${hasK(w.k) ? esc(w.r) : ""}</td><td class="mn-m">${esc(w.m)}</td>
+  const row = (w) => `<tr class="${w.mine ? "mine" : ""}${w.proper ? " proper" : ""}"><td class="mn-w"><div class="jp mn-wk">${w.k ? esc(w.k) : esc(w.r)}</div>${w.k ? `<div class="mn-r jp">${esc(w.r)}</div>` : ""}</td><td class="mn-m">${w.proper ? `<span class="mn-prop">tên riêng</span> ` : ""}${esc(w.m)}</td>
     <td class="nowrap"><button class="icon-btn sm" data-mn-say="${esc(w.id)}" aria-label="Nghe">🔊</button>${w.mine ? `<button class="icon-btn sm" data-mn-del="${esc(w.id)}" aria-label="Xóa từ" title="Xóa từ bạn thêm">✕</button>` : ""}${(m.miss[w.id] || 0) > 0 ? `<span class="mn-missdot" title="Từ bạn hay sai">●</span>` : ""}</td></tr>`;
   const v = m.best[`v${n}`], g = m.best[`g${n}`];
   main(`<a class="text-btn" href="#/minna">← Danh sách bài</a>${pageHead(`MINNA · BÀI ${n}`, `Bài ${n}${n <= 25 ? " · 初級Ⅰ" : " · 初級Ⅱ"}`, `${W.length} từ vựng${G.length ? ` · ${G.length} mẫu ngữ pháp` : ""}${v != null ? ` · Từ vựng tốt nhất: ${v}%` : ""}${g != null ? ` · Ngữ pháp: ${g}%` : ""}`)}
@@ -108,7 +127,7 @@ function lesson(n) {
     <div class="toolbar"><span class="muted tiny">Tự kiểm tra:</span>
       <button class="chip ${hideMode === "m" ? "active" : ""}" data-mn-hide="m">Che nghĩa</button><button class="chip ${hideMode === "r" ? "active" : ""}" data-mn-hide="r">Che cách đọc</button><button class="chip ${hideMode === "w" ? "active" : ""}" data-mn-hide="w">Che từ</button>
       <span class="tiny muted">(bấm vào ô bị che để xem)</span></div>
-    <div class="table-wrap"><table class="vocab-table mn-table ${hideMode ? "hide-" + hideMode : ""}"><thead><tr><th>Từ</th><th>Cách đọc</th><th>Nghĩa</th><th></th></tr></thead><tbody>${W.map(row).join("")}</tbody></table></div>
+    <div class="table-wrap"><table class="vocab-table mn-table ${hideMode ? "hide-" + hideMode : ""}"><thead><tr><th>Từ · cách đọc</th><th>Nghĩa</th><th></th></tr></thead><tbody>${W.map(row).join("")}</tbody></table></div>
     <details class="mn-add"><summary>＋ Thêm từ còn thiếu so với sách</summary>
       <form id="mnAdd" class="mn-addform" novalidate><input id="mnAR" placeholder="Cách đọc (hiragana / romaji)" required autocomplete="off" autocapitalize="off"><input id="mnAK" placeholder="Chữ Hán (nếu có)" autocomplete="off"><input id="mnAM" placeholder="Nghĩa tiếng Việt" required autocomplete="off"><button class="secondary-btn">Thêm</button></form>
       <p class="tiny muted">Từ bạn thêm chỉ lưu cho bạn (đồng bộ theo tài khoản nếu đã đăng nhập) và được đưa vào bài kiểm tra của bài này.</p></details>
@@ -134,23 +153,23 @@ function lesson(n) {
 /* ---------- kiểm tra tự gõ ---------- */
 function typing(key, kind, only) {
   kind = ["vi", "read", "listen", "mean", "mix"].includes(kind) ? kind : "mix";
-  let pool = only || wordsOfRange(key);
-  if (kind === "read" || kind === "mean") pool = pool.filter((w) => hasK(w.k));
+  let pool = (only || wordsOfRange(key)).filter(testable);
+  if (kind === "read" || kind === "mean") pool = pool.filter((w) => hasK(w.pk));
   if (!pool.length) { main(`<a class="text-btn" href="#/minna">← Danh sách bài</a><article class="content-card"><p>${kind === "read" ? "Bài này không có từ viết bằng chữ Hán." : kind === "mean" ? "Bài này không có từ viết bằng chữ Hán." : "Chưa có từ nào để kiểm tra."}</p></article>`); return; }
   const back = key === "miss" || String(key).includes("-") ? "#/minna" : `#/minna/${key}`;
   const limit = !only && (key === "miss" || String(key).includes("-")) ? 30 : 999;
-  const kinds = (w) => kind !== "mix" ? kind : hasK(w.k) ? ["vi", "read", "mean", "listen"][Math.floor(Math.random() * 4)] : ["vi", "listen"][Math.floor(Math.random() * 2)];
+  const kinds = (w) => kind !== "mix" ? kind : hasK(w.pk) ? ["vi", "read", "mean", "listen"][Math.floor(Math.random() * 4)] : ["vi", "listen"][Math.floor(Math.random() * 2)];
   const items = shuffle(pool).slice(0, limit).map((w) => ({ w, k: kinds(w), tries: 0, ok: null }));
   const total = items.length; let queue = items.slice(), cur = null, firstOk = 0, done = 0, hint = 0, state = "ask";
   const m = M();
   const prompt = (it) => {
     const w = it.w;
-    if (it.k === "read") return `<div class="mn-q-lab">Gõ cách đọc (hiragana) của từ:</div><div class="mn-q-big jp mn-kq">${esc(strip(w.k.replace(/\[|\]/g, "")))}<button type="button" class="icon-btn mn-ear" data-mn-play aria-label="Nghe cách đọc" title="Nghe cách đọc">🔊</button></div><div class="tiny muted">Nghĩa: ${esc(w.m)} · Chưa nhớ thì bấm 🔊 để nghe rồi gõ lại</div>`;
+    if (it.k === "read") return `<div class="mn-q-lab">Gõ cách đọc (hiragana) của từ:</div><div class="mn-q-big jp mn-kq">${esc(w.pk)}<button type="button" class="icon-btn mn-ear" data-mn-play aria-label="Nghe cách đọc" title="Nghe cách đọc">🔊</button></div><div class="tiny muted">Nghĩa: ${esc(w.m)} · Chưa nhớ thì bấm 🔊 để nghe rồi gõ lại</div>`;
     if (it.k === "mean") return `<div class="mn-q-lab">Gõ nghĩa tiếng Việt của từ này:</div><div class="mn-q-big jp mn-kq"><span>${rubyOf(w)}</span><button type="button" class="icon-btn mn-ear" data-mn-play aria-label="Nghe" title="Nghe">🔊</button></div>`;
     if (it.k === "listen") return `<div class="mn-q-lab">Nghe và gõ lại từ:</div><div class="mn-q-big"><button class="primary-btn mn-play" data-mn-play>🔊 Nghe lại</button></div><div class="tiny muted">Gợi ý nghĩa: ${esc(w.m)}</div>`;
-    return `<div class="mn-q-lab">Gõ từ tiếng Nhật có nghĩa:</div><div class="mn-q-big">${esc(w.m)}</div>${/^[ァ-ヺー]+$/.test(strip(w.r)) ? `<div class="tiny muted">(từ viết bằng katakana — gõ hiragana hay romaji cũng được)</div>` : ""}`;
+    return `<div class="mn-q-lab">Gõ từ tiếng Nhật có nghĩa:</div><div class="mn-q-big">${esc(w.m)}</div>${w.ctx ? `<div class="tiny muted">Ngữ cảnh: <span class="jp">${esc(w.ctx)}</span></div>` : ""}${/^[ァ-ヺー]+$/.test(w.pr) ? `<div class="tiny muted">(từ viết bằng katakana — gõ hiragana hay romaji cũng được)</div>` : ""}`;
   };
-  const answerHTML = (w) => `<div class="mn-ans"><span class="jp mn-ans-w">${rubyOf(w)}</span> ${speakBtn(A.sayR(variants(w.r)[0] || w.r, shown(w)))}<div>${esc(w.m)}</div></div>`;
+  const answerHTML = (w) => `<div class="mn-ans"><span class="jp mn-ans-w">${rubyOf(w)}</span>${ctxHTML(w)} ${speakBtn(sayText(w))}<div>${esc(w.m)}</div></div>`;
   const render = () => {
     if (!queue.length) return finish();
     cur = queue[0]; hint = 0; state = "ask";
@@ -167,7 +186,7 @@ function typing(key, kind, only) {
     if (cur.k === "mean") $("#mnHint").hidden = true;
     inp.oninput = () => { if (cur.k === "mean") return; const v = inp.value.trim(), k = v && isRomaji(v) ? A.romajiToKana(v) || "" : ""; $("#mnPrev").textContent = k && /^[ぁ-ゖー]+$/.test(k) ? "→ " + k : ""; };
     $("#mnForm").onsubmit = (e) => { e.preventDefault(); if (state === "ask") check(inp.value); else next(); };
-    $("#mnHint").onclick = () => { const a = norm(variants(cur.w.r)[0] || cur.w.r); hint = Math.min(hint + 1, [...a].length); $("#mnPrev").innerHTML = `Gợi ý: <b class="jp">${esc([...a].slice(0, hint).join(""))}</b>${"＿".repeat(Math.max(0, [...a].length - hint))}`; inp.focus(); };
+    $("#mnHint").onclick = () => { const a = norm(cur.w.pr); hint = Math.min(hint + 1, [...a].length); $("#mnPrev").innerHTML = `Gợi ý: <b class="jp">${esc([...a].slice(0, hint).join(""))}</b>${"＿".repeat(Math.max(0, [...a].length - hint))}`; inp.focus(); };
     $("#mnSkip").onclick = () => check(null);
     $$("[data-mn-play]").forEach((b) => { b.onclick = () => { say(cur.w); inp.focus(); }; });
   };
@@ -207,7 +226,7 @@ function typing(key, kind, only) {
     main(`<a class="text-btn" href="${back}">← Quay lại</a>${pageHead("RESULT", `Kiểm tra từ vựng — ${label(key)}`, "")}
     <article class="study-card center"><div class="score-big">${firstOk}/${total}</div><p>Đúng ngay lần đầu ${pct}% ${pct === 100 ? "— Xuất sắc! 🎉" : pct >= 80 ? "— Tốt lắm! 👍" : "— Cố gắng thêm nhé! 💪"}</p>
     <div class="inline-actions"><button class="primary-btn" data-again>Làm lại</button>${wrong.length ? `<button class="secondary-btn" data-again-wrong>Làm lại ${wrong.length} từ sai</button>` : ""}<a class="secondary-btn" href="${back}">Quay lại</a></div></article>
-    ${wrong.length ? `<article class="content-card"><h2>Từ cần ôn thêm (${wrong.length})</h2><div class="table-wrap"><table class="vocab-table"><tbody>${wrong.map(({ w }) => `<tr><td class="jp-cell">${rubyOf(w)}</td><td>${esc(w.m)}</td><td>${speakBtn(A.sayR(variants(w.r)[0] || w.r, shown(w)))}</td></tr>`).join("")}</tbody></table></div><p class="tiny muted">Các từ này được lưu vào mục “Từ hay sai” ở trang Minna để ôn riêng.</p></article>` : ""}`);
+    ${wrong.length ? `<article class="content-card"><h2>Từ cần ôn thêm (${wrong.length})</h2><div class="table-wrap"><table class="vocab-table"><tbody>${wrong.map(({ w }) => `<tr><td class="jp-cell">${rubyOf(w)}</td><td>${esc(w.m)}</td><td>${speakBtn(sayText(w))}</td></tr>`).join("")}</tbody></table></div><p class="tiny muted">Các từ này được lưu vào mục “Từ hay sai” ở trang Minna để ôn riêng.</p></article>` : ""}`);
     $("[data-again]").onclick = () => typing(key, kind);
     const aw = $("[data-again-wrong]"); if (aw) aw.onclick = () => typing(key, kind, wrong.map((x) => x.w));
   };
@@ -239,5 +258,5 @@ views.minna = (n, mode, kind) => {
 };
 if (location.hash.startsWith("#/minna")) A.router(); // mở thẳng link #/minna (module tải sau app.js)
 // cho công cụ âm thanh/furigana
-window.NP_MINNA_WORDS = () => LESSONS.flatMap((n) => BOOK[n]);
+window.NP_MINNA_WORDS = () => LESSONS.flatMap((n) => BOOK[n]).map((w) => ({ ...w, say: sayText(w) }));
 })();

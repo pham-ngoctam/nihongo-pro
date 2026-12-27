@@ -533,7 +533,7 @@ button.quick-card{text-align:left;font:inherit;cursor:pointer}
 .mn-score{display:flex;flex-wrap:wrap;gap:4px;font-size:11px}.mn-score i{font-style:normal;background:#f1f5f3;border-radius:6px;padding:1px 4px}
 .mn-tests{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .mn-table td{transition:background .15s}
-.mn-table.hide-m td.mn-m:not(.shown),.mn-table.hide-r td.mn-r:not(.shown),.mn-table.hide-w td.mn-w:not(.shown),.mn-table.hide-w td.mn-r:not(.shown){color:transparent;background:repeating-linear-gradient(135deg,#e3ebe7 0 6px,#edf3f0 6px 12px);border-radius:6px;cursor:pointer;user-select:none}
+.mn-table.hide-m td.mn-m:not(.shown),.mn-table.hide-r td.mn-w:not(.shown) .mn-r,.mn-table.hide-w td.mn-w:not(.shown){color:transparent;background:repeating-linear-gradient(135deg,#e3ebe7 0 6px,#edf3f0 6px 12px);border-radius:6px;cursor:pointer;user-select:none}
 .mn-table tr.mine td:first-child{box-shadow:inset 3px 0 0 #7cc39a}
 .mn-missdot{color:#e0794f;font-size:11px;margin-left:4px}
 .mn-add summary{cursor:pointer;margin-top:10px;font-weight:600}
@@ -552,3 +552,9 @@ button.quick-card{text-align:left;font:inherit;cursor:pointer}
 .mn-stat{margin:6px 0}
 .mn-kq{display:flex;align-items:center;justify-content:center;gap:10px}.mn-kq ruby rt{font-size:15px}
 .mn-ear{font-size:20px;width:44px;height:44px;flex:none}
+.mn-prop{font-size:11px;background:#eef1f6;color:#5b6b8c;border-radius:6px;padding:1px 5px;white-space:nowrap}
+.mn-table tr.proper td{color:#6b7c75}
+.mn-ctx{font-size:15px;color:#6b7c75}
+.mn-table{table-layout:fixed;width:100%}.mn-table th:nth-child(1){width:46%}.mn-table th:nth-child(3){width:64px}
+.mn-table td{word-break:break-word;vertical-align:top}.mn-wk{font-size:18px;line-height:1.35}.mn-r{font-size:13px;color:#6b7c75;margin-top:2px}
+.mn-table.hide-w td.mn-w:not(.shown) *{color:transparent}

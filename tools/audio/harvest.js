@@ -18,7 +18,7 @@ const fs = require('fs'), path = require('path');
     Object.values(window.NP_EJU.terms).forEach((T) => T.list.forEach(([w, r]) => out.push(sayR(r, w.replace(/（.*?）/g, "")))));
     const B = window.NP_BJT;
     if (B) { B.keigoVerbs.forEach((v) => [v[1], v[2]].forEach((x) => { if (x !== "—") out.push(x.split("／")[0]); })); B.vocab.forEach(([w, r]) => out.push(r)); Object.values(B.phrases).forEach((l) => l.forEach(([j]) => out.push(j))); }
-    if (window.NP_MINNA_WORDS) window.NP_MINNA_WORDS().forEach((w) => out.push(sayR(w.r.replace(/[～〜\s]/g, "").replace(/\[|\]/g, ""), w.k || w.r)));
+    if (window.NP_MINNA_WORDS) window.NP_MINNA_WORDS().forEach((w) => out.push(w.say));
     const KW = window.NP_KAIWA;
     if (KW) { KW.scenes.forEach((s) => { [...s.hear, ...s.say].forEach(([j]) => out.push(j)); s.words.forEach(([w, r]) => out.push(sayR(r, w))); }); KW.casual.rows.forEach((r) => out.push(r[1].split(' / ')[0])); KW.casual.kansai.forEach((r) => out.push(r[1].split(' / ')[0])); }
     return out;
