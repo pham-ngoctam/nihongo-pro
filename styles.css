@@ -550,3 +550,5 @@ button.quick-card{text-align:left;font:inherit;cursor:pointer}
 .mn-ans{background:#f6faf8;border-radius:12px;padding:10px;margin:6px 0}
 .mn-ans-w{font-size:26px}
 .mn-stat{margin:6px 0}
+.mn-kq{display:flex;align-items:center;justify-content:center;gap:10px}.mn-kq ruby rt{font-size:15px}
+.mn-ear{font-size:20px;width:44px;height:44px;flex:none}

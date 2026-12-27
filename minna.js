@@ -36,6 +36,16 @@ function guesses(input) {
   if (isRomaji(t)) { const v = romajiVariants(t); return [...new Set([...(v.main || []), ...(v.long || [])])].map(norm); }
   return [norm(t)];
 }
+/* chấm nghĩa tiếng Việt: khớp một trong các nghĩa (tách theo , ; /), bỏ phần trong ngoặc; gõ không dấu cũng được */
+const vnorm = (s, noTone) => { s = String(s).toLowerCase().normalize("NFC").replace(/[“”"'.!?…~～]/g, " ").replace(/\s+/g, " ").trim(); return noTone ? s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d") : s; };
+function meanOk(input, m) {
+  const t0 = vnorm(input); if (!t0) return false;
+  const noTone = t0 === vnorm(input, true);
+  const base = m.replace(/\([^)]*\)/g, " ");
+  const parts = [m, base, ...base.split(/[,;/]| hoặc /)].map((x) => vnorm(x, noTone)).filter(Boolean);
+  const t = vnorm(input, noTone);
+  return parts.some((p) => p === t || (t.length >= 4 && t.length * 2 >= p.length && (" " + p + " ").includes(" " + t + " ")) || (t.length >= 3 && (p.replace(/^(cái|con|người|sự|việc|cuộc|quả|chiếc|tờ|bức|môn|ngôi|ông|bà) /, "") === t.replace(/^(cái|con|người|sự|việc|cuộc|quả|chiếc|tờ|bức|môn|ngôi|ông|bà) /, ""))));
+}
 const say = (w) => { const r = variants(w.r)[0] || w.r; tts.stop(); tts.say(A.sayR(r, shown(w))); };
 const rubyOf = (w) => w.k && hasK(w.k) ? A.ruby(strip(w.k.replace(/\[|\]/g, "")), strip(w.r.replace(/\[|\]/g, ""))) : esc(w.r);
 
@@ -71,9 +81,10 @@ function lesson(n) {
   <article class="content-card"><h2>Kiểm tra</h2>
     <div class="mn-tests">
       <a class="quick-card" href="#/minna/${n}/type/vi"><b>✍️ Nhìn nghĩa → gõ từ</b><small>Hiện nghĩa tiếng Việt, bạn gõ từ tiếng Nhật (hiragana hoặc romaji)</small></a>
-      <a class="quick-card" href="#/minna/${n}/type/read"><b>漢 Nhìn chữ Hán → gõ cách đọc</b><small>Nhớ mặt chữ: hiện chữ Hán, bạn gõ cách đọc</small></a>
+      <a class="quick-card" href="#/minna/${n}/type/read"><b>漢 Nhìn chữ Hán → gõ cách đọc</b><small>Nhớ mặt chữ: hiện chữ Hán và nghĩa, bạn gõ cách đọc — quên thì bấm 🔊 nghe</small></a>
+      <a class="quick-card" href="#/minna/${n}/type/mean"><b>📖 Nhìn từ (có furigana) → gõ nghĩa</b><small>Hiện từ chữ Hán kèm cách đọc, bạn gõ nghĩa tiếng Việt (không dấu cũng được)</small></a>
       <a class="quick-card" href="#/minna/${n}/type/listen"><b>🎧 Nghe → gõ lại</b><small>Nghe phát âm, gõ lại bằng hiragana</small></a>
-      <a class="quick-card" href="#/minna/${n}/type/mix"><b>🔀 Tổng hợp từ vựng</b><small>Trộn cả ba dạng trên</small></a>
+      <a class="quick-card" href="#/minna/${n}/type/mix"><b>🔀 Tổng hợp từ vựng</b><small>Trộn các dạng trên</small></a>
       ${G.length ? `<a class="quick-card" href="#/minna/${n}/grammar"><b>📘 Kiểm tra ngữ pháp</b><small>${G.length} mẫu của bài: nghĩa, điền vào chỗ trống, nhận diện mẫu</small></a>` : ""}
     </div></article>
   <article class="content-card"><h2>Từ vựng (${W.length})</h2>
@@ -105,19 +116,20 @@ function lesson(n) {
 
 /* ---------- kiểm tra tự gõ ---------- */
 function typing(key, kind, only) {
-  kind = ["vi", "read", "listen", "mix"].includes(kind) ? kind : "mix";
+  kind = ["vi", "read", "listen", "mean", "mix"].includes(kind) ? kind : "mix";
   let pool = only || wordsOfRange(key);
-  if (kind === "read") pool = pool.filter((w) => hasK(w.k));
-  if (!pool.length) { main(`<a class="text-btn" href="#/minna">← Danh sách bài</a><article class="content-card"><p>${kind === "read" ? "Bài này không có từ viết bằng chữ Hán." : "Chưa có từ nào để kiểm tra."}</p></article>`); return; }
+  if (kind === "read" || kind === "mean") pool = pool.filter((w) => hasK(w.k));
+  if (!pool.length) { main(`<a class="text-btn" href="#/minna">← Danh sách bài</a><article class="content-card"><p>${kind === "read" ? "Bài này không có từ viết bằng chữ Hán." : kind === "mean" ? "Bài này không có từ viết bằng chữ Hán." : "Chưa có từ nào để kiểm tra."}</p></article>`); return; }
   const back = key === "miss" || String(key).includes("-") ? "#/minna" : `#/minna/${key}`;
   const limit = !only && (key === "miss" || String(key).includes("-")) ? 30 : 999;
-  const kinds = (w) => kind !== "mix" ? kind : hasK(w.k) ? ["vi", "read", "listen"][Math.floor(Math.random() * 3)] : ["vi", "listen"][Math.floor(Math.random() * 2)];
+  const kinds = (w) => kind !== "mix" ? kind : hasK(w.k) ? ["vi", "read", "mean", "listen"][Math.floor(Math.random() * 4)] : ["vi", "listen"][Math.floor(Math.random() * 2)];
   const items = shuffle(pool).slice(0, limit).map((w) => ({ w, k: kinds(w), tries: 0, ok: null }));
   const total = items.length; let queue = items.slice(), cur = null, firstOk = 0, done = 0, hint = 0, state = "ask";
   const m = M();
   const prompt = (it) => {
     const w = it.w;
-    if (it.k === "read") return `<div class="mn-q-lab">Gõ cách đọc của từ:</div><div class="mn-q-big jp">${esc(strip(w.k.replace(/\[|\]/g, "")))}</div>`;
+    if (it.k === "read") return `<div class="mn-q-lab">Gõ cách đọc (hiragana) của từ:</div><div class="mn-q-big jp mn-kq">${esc(strip(w.k.replace(/\[|\]/g, "")))}<button type="button" class="icon-btn mn-ear" data-mn-play aria-label="Nghe cách đọc" title="Nghe cách đọc">🔊</button></div><div class="tiny muted">Nghĩa: ${esc(w.m)} · Chưa nhớ thì bấm 🔊 để nghe rồi gõ lại</div>`;
+    if (it.k === "mean") return `<div class="mn-q-lab">Gõ nghĩa tiếng Việt của từ này:</div><div class="mn-q-big jp mn-kq"><span>${rubyOf(w)}</span><button type="button" class="icon-btn mn-ear" data-mn-play aria-label="Nghe" title="Nghe">🔊</button></div>`;
     if (it.k === "listen") return `<div class="mn-q-lab">Nghe và gõ lại từ:</div><div class="mn-q-big"><button class="primary-btn mn-play" data-mn-play>🔊 Nghe lại</button></div><div class="tiny muted">Gợi ý nghĩa: ${esc(w.m)}</div>`;
     return `<div class="mn-q-lab">Gõ từ tiếng Nhật có nghĩa:</div><div class="mn-q-big">${esc(w.m)}</div>${/^[ァ-ヺー]+$/.test(strip(w.r)) ? `<div class="tiny muted">(từ viết bằng katakana — gõ hiragana hay romaji cũng được)</div>` : ""}`;
   };
@@ -129,13 +141,14 @@ function typing(key, kind, only) {
     <div class="progress-track"><div class="progress-fill" style="width:${done / total * 100}%"></div></div>
     <p class="tiny muted mn-stat">Đã thuộc ${done}/${total} · Đúng ngay lần đầu: ${firstOk}${cur.tries ? " · <b>Hỏi lại từ sai</b>" : ""}</p>
     <article class="study-card mn-card">${prompt(cur)}
-      <form id="mnForm" autocomplete="off"><input id="mnIn" class="mn-input jp" lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Gõ hiragana hoặc romaji…">
+      <form id="mnForm" autocomplete="off">${cur.k === "mean" ? `<input id="mnIn" class="mn-input" lang="vi" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Gõ nghĩa tiếng Việt…">` : `<input id="mnIn" class="mn-input jp" lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Gõ hiragana hoặc romaji…">`}
       <div id="mnPrev" class="mn-prev tiny muted"></div>
       <div class="inline-actions left mn-btns"><button class="primary-btn" id="mnOk">Kiểm tra</button><button type="button" class="secondary-btn" id="mnHint">💡 Gợi ý</button><button type="button" class="ghost-btn dark" id="mnSkip">🙈 Không biết</button></div></form>
       <div id="mnFb"></div></article>`);
     const inp = $("#mnIn"); setTimeout(() => inp.focus(), 30);
     if (cur.k === "listen") setTimeout(() => say(cur.w), 250);
-    inp.oninput = () => { const v = inp.value.trim(), k = v && isRomaji(v) ? A.romajiToKana(v) || "" : ""; $("#mnPrev").textContent = k && /^[ぁ-ゖー]+$/.test(k) ? "→ " + k : ""; };
+    if (cur.k === "mean") $("#mnHint").hidden = true;
+    inp.oninput = () => { if (cur.k === "mean") return; const v = inp.value.trim(), k = v && isRomaji(v) ? A.romajiToKana(v) || "" : ""; $("#mnPrev").textContent = k && /^[ぁ-ゖー]+$/.test(k) ? "→ " + k : ""; };
     $("#mnForm").onsubmit = (e) => { e.preventDefault(); if (state === "ask") check(inp.value); else next(); };
     $("#mnHint").onclick = () => { const a = norm(variants(cur.w.r)[0] || cur.w.r); hint = Math.min(hint + 1, [...a].length); $("#mnPrev").innerHTML = `Gợi ý: <b class="jp">${esc([...a].slice(0, hint).join(""))}</b>${"＿".repeat(Math.max(0, [...a].length - hint))}`; inp.focus(); };
     $("#mnSkip").onclick = () => check(null);
@@ -146,7 +159,7 @@ function typing(key, kind, only) {
     const acc = accepted(cur.w), g = val == null ? [] : guesses(val);
     if (cur.k === "vi") pool.filter((w) => w !== cur.w && w.m === cur.w.m).forEach((w) => accepted(w).forEach((x) => acc.add(x))); // cùng nghĩa → từ nào cũng đúng
     if (val != null && !String(val).trim()) { $("#mnIn").focus(); return; }
-    const ok = g.some((x) => acc.has(x));
+    const ok = cur.k === "mean" ? val != null && meanOk(val, cur.w.m) : g.some((x) => acc.has(x));
     state = "fb"; cur.tries++;
     const fb = $("#mnFb");
     if (ok) {
@@ -160,8 +173,8 @@ function typing(key, kind, only) {
     } else {
       cur.ok = false; m.miss[cur.w.id] = Math.min(5, (m.miss[cur.w.id] || 0) + 1);
       queue.shift(); queue.splice(Math.min(queue.length, 3), 0, cur); // hỏi lại sau vài câu
-      fb.innerHTML = `<div class="mn-fb bad">${val == null ? "Đáp án là:" : `❌ Chưa đúng${String(val).trim() ? ` — bạn gõ: <span class="jp">${esc(val)}</span>` : ""}`}</div>${answerHTML(cur.w)}
-        ${val != null ? `<button type="button" class="text-btn tiny" id="mnMine">Tôi gõ đúng (cách viết khác) — tính là đúng</button>` : ""}<p class="tiny muted">Từ này sẽ được hỏi lại.</p>`;
+      fb.innerHTML = `<div class="mn-fb bad">${val == null ? "Đáp án là:" : `❌ Chưa đúng${String(val).trim() ? ` — bạn gõ: <span class="${cur.k === "mean" ? "" : "jp"}">${esc(val)}</span>` : ""}`}</div>${answerHTML(cur.w)}
+        ${val != null ? `<button type="button" class="text-btn tiny" id="mnMine">${cur.k === "mean" ? "Nghĩa tôi gõ cũng đúng — tính là đúng" : "Tôi gõ đúng (cách viết khác) — tính là đúng"}</button>` : ""}<p class="tiny muted">Từ này sẽ được hỏi lại.</p>`;
       say(cur.w);
       const mine = $("#mnMine"); if (mine) mine.onclick = () => { queue.splice(queue.indexOf(cur), 1); done++; m.miss[cur.w.id] = Math.max(0, (m.miss[cur.w.id] || 1) - 1); if (!m.miss[cur.w.id]) delete m.miss[cur.w.id]; if (cur.tries === 1) { firstOk++; cur.ok = true; } next(); };
     }
