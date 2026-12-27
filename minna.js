@@ -19,13 +19,13 @@ const M = () => { const p = A.P; if (!p.minna) p.minna = {}; const m = p.minna; 
    ［お］土産 → có thể lược ; 撮ります［写真を～］ → ngữ cảnh (không phải gõ) ; だれ（どなた）→ cách nói khác ; 夫／主人 → gõ một trong các từ */
 const CTX = /［([^］]*[～〜][^］]*)］/g;
 const ctxOf = (s) => [...String(s || "").matchAll(CTX)].map((m) => m[1]).join(" ");
-const clean = (s) => String(s).replace(/[\s　～〜－ー「」『』。、？！?!…・]/g, (c) => c === "ー" ? c : "").replace(/^ー+/, ""); // ー個 = －個 (chỗ trống cho số)
-function expand(s) {
+const clean = (s, keep) => String(s).replace(/[\s　～〜－ー「」『』。、？！?!…・]/g, (c) => c === "ー" || (keep && c === "、") ? c : "").replace(/^ー+/, "").replace(/^、|、$/g, ""); // ー個 = －個 (chỗ trống cho số)
+function expand(s, keep) {
   s = String(s || "").replace(CTX, "").trim(); if (!s) return [];
   const alts = [];
   s = s.replace(/（([^）]*)）/g, (_, x) => { if (!/[０-９0-9／/]/.test(x)) alts.push(x); return ""; });
   const opt = (t) => { const m = /［([^］]*)］/.exec(t); if (!m) return [t]; const w = opt(t.replace(m[0], m[1])), wo = opt(t.replace(m[0], "")); return m[1] === "な" ? [...wo, ...w] : [...w, ...wo]; }; // 静か［な］: dạng chính là しずか
-  const out = [s, ...alts].flatMap((x) => x.split(/[／/]/)).flatMap(opt).map(clean).filter(Boolean);
+  const out = [s, ...alts].flatMap((x) => x.split(/[／/]/)).flatMap(opt).map((x) => clean(x, keep)).filter(Boolean);
   return [...new Set(out)];
 }
 const parse = (n) => String(RAW[n] || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
@@ -34,7 +34,9 @@ const parse = (n) => String(RAW[n] || "").split("\n").map((l) => l.trim()).filte
   return mk({ id: `${n}:${r}|${k}`, n: +n, r, k, m, proper });
 }).filter((x, i, a) => x.r && x.m && a.findIndex((y) => y.r === x.r && y.k === x.k) === i);
 // pr/pk: cách đọc / cách viết chính (bỏ ký hiệu) ; ctx: ngữ cảnh dùng
-function mk(w) { w.rs = expand(w.r); w.ks = expand(w.k); w.pr = w.rs[0] || clean(w.r); w.pk = w.ks[0] || ""; w.ctx = ctxOf(w.k) || ctxOf(w.r); return w; }
+function mk(w) {
+  const k = /、/.test(w.k) && !/、/.test(w.r) ? w.k.replace(/、/g, "／") : w.k; // 暑い、熱い = hai cách viết
+  w.rs = expand(w.r); w.ks = expand(k); w.show = expand(k, true)[0] || ""; w.pr = w.rs[0] || clean(w.r); w.pk = w.ks[0] || ""; w.ctx = ctxOf(w.k) || ctxOf(w.r); return w; }
 const BOOK = {}; Object.keys(RAW).forEach((n) => { BOOK[n] = parse(n); });
 const LESSONS = Object.keys(RAW).map(Number).sort((a, b) => a - b);
 const custom = (n) => (M().custom[n] || []).map((x, i) => mk({ id: `${n}:u:${x[0]}|${x[1] || ""}`, ci: i, n: +n, r: x[0], k: x[1] || "", m: x[2], mine: true }));
@@ -80,7 +82,10 @@ function meanOk(input, m) {
 }
 // câu có chỗ trống ở giữa (こちらは ～さんです) → đọc ngắt nghỉ ở chỗ trống
 const spoken = (w) => { const t = String(w.r).replace(CTX, "").replace(/（[^）]*）/g, "").split(/[／/]/)[0].replace(/［な］/g, "").replace(/[［］「」…・\s　]/g, "").replace(/^[～〜－ー]+|[～〜－]+$/g, "").replace(/[～〜－]+/g, "、").replace(/[。？！]+$/, ""); return t || w.pr; };
-const sayText = (w) => spoken(w);
+// CD, ATM, iPS… đọc theo cách đánh vần tiếng Nhật; ２、３ → に、さん
+const ABC = "エー ビー シー ディー イー エフ ジー エイチ アイ ジェー ケー エル エム エヌ オー ピー キュー アール エス ティー ユー ブイ ダブリュー エックス ワイ ゼット".split(" ");
+const NUM = "ぜろ いち に さん よん ご ろく なな はち きゅう".split(" ");
+const sayText = (w) => spoken(w).replace(/[A-Za-zＡ-Ｚａ-ｚ]/g, (c) => ABC[c.normalize("NFKC").toUpperCase().charCodeAt(0) - 65]).replace(/^([０-９0-9])、([０-９0-9])$/, (_, x, y) => NUM[+x.normalize("NFKC")] + "、" + NUM[+y.normalize("NFKC")]);
 const say = (w) => { tts.stop(); tts.say(sayText(w)); };
 const rubyOf = (w) => hasK(w.pk) ? A.ruby(w.pk, w.pr) : esc(w.pr);
 const ctxHTML = (w) => w.ctx ? ` <span class="mn-ctx jp">［${esc(w.ctx)}］</span>` : "";
@@ -164,7 +169,7 @@ function typing(key, kind, only) {
   const m = M();
   const prompt = (it) => {
     const w = it.w;
-    if (it.k === "read") return `<div class="mn-q-lab">Gõ cách đọc (hiragana) của từ:</div><div class="mn-q-big jp mn-kq">${esc(w.pk)}<button type="button" class="icon-btn mn-ear" data-mn-play aria-label="Nghe cách đọc" title="Nghe cách đọc">🔊</button></div><div class="tiny muted">Nghĩa: ${esc(w.m)} · Chưa nhớ thì bấm 🔊 để nghe rồi gõ lại</div>`;
+    if (it.k === "read") return `<div class="mn-q-lab">Gõ cách đọc (hiragana) của từ:</div><div class="mn-q-big jp mn-kq">${esc(w.show || w.pk)}<button type="button" class="icon-btn mn-ear" data-mn-play aria-label="Nghe cách đọc" title="Nghe cách đọc">🔊</button></div><div class="tiny muted">Nghĩa: ${esc(w.m)} · Chưa nhớ thì bấm 🔊 để nghe rồi gõ lại</div>`;
     if (it.k === "mean") return `<div class="mn-q-lab">Gõ nghĩa tiếng Việt của từ này:</div><div class="mn-q-big jp mn-kq"><span>${rubyOf(w)}</span><button type="button" class="icon-btn mn-ear" data-mn-play aria-label="Nghe" title="Nghe">🔊</button></div>`;
     if (it.k === "listen") return `<div class="mn-q-lab">Nghe và gõ lại từ:</div><div class="mn-q-big"><button class="primary-btn mn-play" data-mn-play>🔊 Nghe lại</button></div><div class="tiny muted">Gợi ý nghĩa: ${esc(w.m)}</div>`;
     return `<div class="mn-q-lab">Gõ từ tiếng Nhật có nghĩa:</div><div class="mn-q-big">${esc(w.m)}</div>${w.ctx ? `<div class="tiny muted">Ngữ cảnh: <span class="jp">${esc(w.ctx)}</span></div>` : ""}${/^[ァ-ヺー]+$/.test(w.pr) ? `<div class="tiny muted">(từ viết bằng katakana — gõ hiragana hay romaji cũng được)</div>` : ""}`;
@@ -175,7 +180,7 @@ function typing(key, kind, only) {
     cur = queue[0]; hint = 0; state = "ask";
     main(`<a class="text-btn" href="${back}">← Thoát</a>${pageHead(`${label(key).toUpperCase()} · ✍️ TỰ GÕ`, `Kiểm tra từ vựng — ${label(key)}`, "")}
     <div class="progress-track"><div class="progress-fill" style="width:${done / total * 100}%"></div></div>
-    <p class="tiny muted mn-stat">Đã thuộc ${done}/${total} · Đúng ngay lần đầu: ${firstOk}${cur.tries ? " · <b>Hỏi lại từ sai</b>" : ""}</p>
+    <p class="tiny muted mn-stat">Đã thuộc ${done}/${total} · Đúng ngay lần đầu: ${firstOk}${cur.tries ? " · <b>Hỏi lại từ sai</b>" : ""}${done || items.some((x) => x.tries) ? ` · <button type="button" class="text-btn tiny" id="mnEnd">⏹ Dừng và xem kết quả</button>` : ""}</p>
     <article class="study-card mn-card">${prompt(cur)}
       <form id="mnForm" autocomplete="off">${cur.k === "mean" ? `<input id="mnIn" class="mn-input" lang="vi" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Gõ nghĩa tiếng Việt…">` : `<input id="mnIn" class="mn-input jp" lang="ja" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Gõ hiragana hoặc romaji…">`}
       <div id="mnPrev" class="mn-prev tiny muted"></div>
@@ -188,6 +193,7 @@ function typing(key, kind, only) {
     $("#mnForm").onsubmit = (e) => { e.preventDefault(); if (state === "ask") check(inp.value); else next(); };
     $("#mnHint").onclick = () => { const a = norm(cur.w.pr); hint = Math.min(hint + 1, [...a].length); $("#mnPrev").innerHTML = `Gợi ý: <b class="jp">${esc([...a].slice(0, hint).join(""))}</b>${"＿".repeat(Math.max(0, [...a].length - hint))}`; inp.focus(); };
     $("#mnSkip").onclick = () => check(null);
+    const end = $("#mnEnd"); if (end) end.onclick = () => { tts.stop(); finish(true); };
     $$("[data-mn-play]").forEach((b) => { b.onclick = () => { say(cur.w); inp.focus(); }; });
   };
   const check = (val) => {
@@ -218,13 +224,13 @@ function typing(key, kind, only) {
     $("#mnIn").readOnly = true; $("#mnOk").textContent = queue.length ? "Câu tiếp →" : "Xem kết quả"; $("#mnHint").hidden = true; $("#mnSkip").hidden = true; $("#mnOk").focus();
   };
   const next = () => { tts.stop(); render(); };
-  const finish = () => {
+  const finish = (early) => {
     const pct = Math.round(firstOk / total * 100), wrong = items.filter((x) => x.ok === false);
-    if (!only && !String(key).includes("-") && key !== "miss") { const b = m.best; b[`v${key}`] = Math.max(b[`v${key}`] || 0, pct); }
+    if (!early && !only && !String(key).includes("-") && key !== "miss") { const b = m.best; b[`v${key}`] = Math.max(b[`v${key}`] || 0, pct); }
     A.P.quizHistory.push({ tag: `minna ${label(key)} gõ`, score: firstOk, total, date: A.today() }); A.P.quizHistory = A.P.quizHistory.slice(-50);
-    if (pct >= 80) addXP(5); save();
+    if (!early && pct >= 80) addXP(5); save();
     main(`<a class="text-btn" href="${back}">← Quay lại</a>${pageHead("RESULT", `Kiểm tra từ vựng — ${label(key)}`, "")}
-    <article class="study-card center"><div class="score-big">${firstOk}/${total}</div><p>Đúng ngay lần đầu ${pct}% ${pct === 100 ? "— Xuất sắc! 🎉" : pct >= 80 ? "— Tốt lắm! 👍" : "— Cố gắng thêm nhé! 💪"}</p>
+    <article class="study-card center"><div class="score-big">${firstOk}/${total}</div>${early ? `<p class="tiny muted">Đã dừng giữa chừng (đã thuộc ${done}/${total} từ) — điểm của bài chưa được lưu.</p>` : ""}<p>Đúng ngay lần đầu ${pct}% ${pct === 100 ? "— Xuất sắc! 🎉" : pct >= 80 ? "— Tốt lắm! 👍" : "— Cố gắng thêm nhé! 💪"}</p>
     <div class="inline-actions"><button class="primary-btn" data-again>Làm lại</button>${wrong.length ? `<button class="secondary-btn" data-again-wrong>Làm lại ${wrong.length} từ sai</button>` : ""}<a class="secondary-btn" href="${back}">Quay lại</a></div></article>
     ${wrong.length ? `<article class="content-card"><h2>Từ cần ôn thêm (${wrong.length})</h2><div class="table-wrap"><table class="vocab-table"><tbody>${wrong.map(({ w }) => `<tr><td class="jp-cell">${rubyOf(w)}</td><td>${esc(w.m)}</td><td>${speakBtn(sayText(w))}</td></tr>`).join("")}</tbody></table></div><p class="tiny muted">Các từ này được lưu vào mục “Từ hay sai” ở trang Minna để ôn riêng.</p></article>` : ""}`);
     $("[data-again]").onclick = () => typing(key, kind);
