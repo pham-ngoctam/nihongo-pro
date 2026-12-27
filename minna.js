@@ -9,15 +9,18 @@ const A = window.NP_API;
 const { $, $$, esc, store, toast, kataToHira, romajiVariants, isRomaji, speakBtn, tts, views, main, pageHead, addXP, save, shuffle, sample, go } = A;
 const RAW = window.NP_MINNA_VOCAB || {}, GLESSON = new Map((window.NP_MINNA || []).map(([n, ks]) => [n, ks]));
 const hasK = (s) => /[一-鿿々]/.test(s);
-const M = () => { const p = A.P; if (!p.minna) p.minna = {}; const m = p.minna; m.best ||= {}; m.miss ||= {}; m.custom ||= {}; return m; };
+const M = () => { const p = A.P; if (!p.minna) p.minna = {}; const m = p.minna; m.best ||= {}; m.miss ||= {}; m.custom ||= {};
+  // mã từ cũ dạng "bài:số thứ tự" (bản đầu) không còn khớp → bỏ
+  Object.keys(m.miss).forEach((k) => { if (/^\d+:(u)?\d+$/.test(k) || !(m.miss[k] > 0)) delete m.miss[k]; });
+  return m; };
 
 /* ---------- dữ liệu ---------- */
 const parse = (n) => String(RAW[n] || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l, i) => {
-  const [r, k, m] = l.split("|"); return { id: `${n}:${i}`, n: +n, r: r.trim(), k: (k || "").trim(), m: (m || "").trim() };
+  const [r, k, m] = l.split("|"); return { id: `${n}:${r.trim()}|${(k || "").trim()}`, n: +n, r: r.trim(), k: (k || "").trim(), m: (m || "").trim() };
 }).filter((x, i, a) => x.r && x.m && a.findIndex((y) => y.r === x.r && y.k === x.k) === i);
 const BOOK = {}; Object.keys(RAW).forEach((n) => { BOOK[n] = parse(n); });
 const LESSONS = Object.keys(RAW).map(Number).sort((a, b) => a - b);
-const custom = (n) => (M().custom[n] || []).map((x, i) => ({ id: `${n}:u${i}`, n: +n, r: x[0], k: x[1] || "", m: x[2], mine: true }));
+const custom = (n) => (M().custom[n] || []).map((x, i) => ({ id: `${n}:u:${x[0]}|${x[1] || ""}`, ci: i, n: +n, r: x[0], k: x[1] || "", m: x[2], mine: true }));
 const wordsOf = (n) => [...(BOOK[n] || []), ...custom(n)];
 // "1-5" | "3" | "miss"
 function wordsOfRange(key) {
@@ -29,11 +32,22 @@ const shown = (w) => w.k || w.r;                         // cách viết hiển 
 const strip = (s) => String(s).replace(/[～〜]/g, "").replace(/\s+/g, "");
 // [お]てら → おてら, てら ; 茶色 / ちゃいろ
 const variants = (s) => { s = strip(s); if (!s) return []; const m = /\[([^\]]*)\]/.exec(s); if (!m) return [s]; return [...variants(s.replace(m[0], m[1])), ...variants(s.replace(m[0], ""))]; };
-const norm = (s) => kataToHira(String(s).normalize("NFKC").replace(/[\s　。、．，,.!！?？]/g, "").replace(/[～〜]/g, "")).toLowerCase();
+const VOW = {}; ["あかさたなはまやらわがざだばぱぁゃ", "いきしちにひみりぎじぢびぴぃ", "うくすつぬふむゆるぐずづぶぷぅゅゔ", "えけせてねへめれげぜでべぺぇ", "おこそとのほもよろをごぞどぼぽぉょ"].forEach((row, i) => [...row].forEach((c) => { VOW[c] = "あいうえお"[i]; }));
+// ノート = のおと, えっ = え: trường âm "ー" đổi thành nguyên âm đứng trước, bỏ っ cuối từ
+const norm = (s) => { const h = kataToHira(String(s).normalize("NFKC").replace(/[\s　。、．，,.!！?？'’]/g, "").replace(/[～〜]/g, "")).toLowerCase().replace(/[-－]/g, "ー");
+  let o = ""; for (const c of h) o += c === "ー" && VOW[o.slice(-1)] ? VOW[o.slice(-1)] : c; return o.replace(/っ$/, "").replace(/[ぁぃぅぇぉ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 1)); };
 const accepted = (w) => new Set([...variants(w.r), ...variants(w.k)].map(norm).filter(Boolean));
 function guesses(input) {
   const t = String(input).trim(); if (!t) return [];
-  if (isRomaji(t)) { const v = romajiVariants(t); return [...new Set([...(v.main || []), ...(v.long || [])])].map(norm); }
+  const r = t.toLowerCase().replace(/[,.!?;:、。！？]/g, " ").replace(/\s+/g, "");
+  if (isRomaji(r)) {
+    // ā ī ū ē ō, ra-men (gạch nối = trường âm), ti/di của katakana (ティ ディ)
+    const base = r.replace(/([aiueo])[-ー]/g, "$1$1");
+    const forms = new Set([base, base.replace(/[āâ]/g, "aa").replace(/[īî]/g, "ii").replace(/[ūû]/g, "uu").replace(/[ēê]/g, "ee").replace(/[ōô]/g, "ou"), base.replace(/[āâ]/g, "aa").replace(/[īî]/g, "ii").replace(/[ūû]/g, "uu").replace(/[ēê]/g, "ei").replace(/[ōô]/g, "oo")]);
+    [...forms].forEach((f) => { if (/[td]i/.test(f)) forms.add(f.replace(/ti/g, "thi").replace(/di/g, "dhi")); });
+    const out = new Set(); forms.forEach((f) => { const v = romajiVariants(f); [...(v.main || []), ...(v.long || [])].forEach((x) => out.add(norm(x))); const k = A.romajiToKana(f); if (k) out.add(norm(k)); });
+    return [...out];
+  }
   return [norm(t)];
 }
 /* chấm nghĩa tiếng Việt: khớp một trong các nghĩa (tách theo , ; /), bỏ phần trong ngoặc; gõ không dấu cũng được */
@@ -54,9 +68,9 @@ const rubyOf = (w) => w.k && hasK(w.k) ? A.ruby(strip(w.k.replace(/\[|\]/g, ""))
 
 /* ---------- trang danh sách bài ---------- */
 function home() {
-  const m = M(), best = m.best, nMiss = Object.values(m.miss).filter((x) => x > 0).length;
+  const m = M(), best = m.best, nMiss = wordsOfRange("miss").length;
   const tile = (n) => {
-    const v = best[`v${n}`], g = best[`g${n}`], done = v != null && v >= 80 && (g == null || g >= 80) && GLESSON.has(n) ? g != null : false;
+    const v = best[`v${n}`], g = best[`g${n}`], done = v != null && v >= 80 && (!(GLESSON.get(n) || []).length || (g != null && g >= 80));
     return `<a class="mn-tile ${done ? "done" : ""}" href="#/minna/${n}"><b>Bài ${n}</b><small>${wordsOf(n).length} từ</small>
       <span class="mn-score">${v != null ? `<i title="Từ vựng">✍️ ${v}%</i>` : ""}${g != null ? `<i title="Ngữ pháp">📘 ${g}%</i>` : ""}</span></a>`;
   };
@@ -106,7 +120,7 @@ function lesson(n) {
     const t = e.target.closest("[data-mn-say],[data-mn-hide],[data-mn-del],td"); if (!t) return;
     if (t.dataset.mnSay) { const w = byId.get(t.dataset.mnSay); if (w) say(w); return; }
     if (t.dataset.mnHide) { hideMode = hideMode === t.dataset.mnHide ? "" : t.dataset.mnHide; $(".mn-table").className = `vocab-table mn-table ${hideMode ? "hide-" + hideMode : ""}`; $$("[data-mn-hide]").forEach((b) => b.classList.toggle("active", b.dataset.mnHide === hideMode)); $$(".mn-table td.shown").forEach((c) => c.classList.remove("shown")); return; }
-    if (t.dataset.mnDel) { const i = +t.dataset.mnDel.split(":u")[1]; const L = M().custom[n] || []; L.splice(i, 1); M().custom[n] = L; save(); lesson(n); return; }
+    if (t.dataset.mnDel) { const w = byId.get(t.dataset.mnDel); if (!w) return; const L = M().custom[n] || []; L.splice(w.ci, 1); M().custom[n] = L; delete M().miss[w.id]; save(); lesson(n); return; }
     if (t.tagName === "TD" && hideMode) t.classList.toggle("shown");
   };
   $("#mnAdd").onsubmit = (e) => {

@@ -54,7 +54,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 ひるま|昼間|ban ngày
 むかし|昔|ngày xưa
 どうぐ|道具|dụng cụ
-じどうはんばいき|自動販売機|máy bán hàng tự động
 つうしんはんばい|通信販売|bán hàng qua mạng
 クリーニング||giặt là
 マンション||chung cư
@@ -171,7 +170,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 こうぎ|講義|bài giảng
 ミーティング||cuộc họp
 よてい|予定|dự định
-おしらせ|お知らせ|thông báo
 ガイドブック||sách hướng dẫn
 カレンダー||lịch
 ポスター||áp phích
@@ -183,7 +181,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 ひきだし|引き出し|ngăn kéo
 げんかん|玄関|lối vào nhà
 ろうか|廊下|hành lang
-かべ|壁|tường
 いけ|池|ao
 もとのところ|元の所|chỗ cũ
 まわり|周り|xung quanh
@@ -218,10 +215,8 @@ Object.assign(window.NP_MINNA_VOCAB, {
 おこさん|お子さん|con (người khác)
 ～ごう|～号|số …
 ～のほう|～の方|phía …
-ずっと||suốt
 のこります|残ります|ở lại, còn lại
 にゅうがくしけん|入学試験|kỳ thi đầu vào
-つき|月|mỗi tháng
 むら|村|làng
 そつぎょうします|卒業します|tốt nghiệp
 えいがかん|映画館|rạp chiếu phim
@@ -253,7 +248,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 けが||vết thương
 せき||ho
 インフルエンザ||cúm
-そら|空|bầu trời
 たいよう|太陽|mặt trời
 ほし|星|ngôi sao
 かぜ|風|gió
@@ -294,7 +288,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 マーク||ký hiệu
 ボール||quả bóng
 せんたくき|洗濯機|máy giặt
-～き|～機|máy …
 きそく|規則|quy tắc
 しようきんし|使用禁止|cấm sử dụng
 たちいりきんし|立入禁止|cấm vào
@@ -308,14 +301,12 @@ Object.assign(window.NP_MINNA_VOCAB, {
 ぼしゅうちゅう|募集中|đang tuyển
 ～ちゅう|～中|đang …
 どういう～||… như thế nào
-いくら～ても||dù … bao nhiêu
 もう||(không) … nữa
 あと～||còn …
 ちゅうしゃいはん|駐車違反|đỗ xe sai quy định
 ばっきん|罰金|tiền phạt
 ほうりつ|法律|luật pháp
-けいさつ|警察|cảnh sát
-てがみ|手紙|thư`,
+けいさつ|警察|cảnh sát`,
 34: `みがきます|磨きます|đánh (răng), đánh bóng
 くみたてます|組み立てます|lắp ráp
 おります|折ります|gấp, gập
@@ -348,7 +339,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 さきに|先に|trước
 のせます|載せます|đặt lên
 これでいいですか||thế này được chưa?
-いかがですか||thế nào ạ?
 にがい|苦い|đắng
 おやこどんぶり|親子どんぶり|cơm gà trứng
 ざいりょう|材料|nguyên liệu
@@ -391,7 +381,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 ひも||dây
 すいはんき|炊飯器|nồi cơm điện
 は|葉|lá
-むかし|昔|ngày xưa
 もっと||hơn nữa
 これでおわりましょう|これで終わりましょう|chúng ta kết thúc ở đây
 それなら||nếu thế thì
@@ -422,7 +411,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 ぜったいに|絶対に|tuyệt đối
 じょうずに|上手に|giỏi
 できるだけ||càng … càng tốt
-ほとんど||hầu như
 ショパン||Chopin
 おきゃくさま|お客様|quý khách
 とくべつ|特別|đặc biệt
@@ -439,8 +427,7 @@ Object.assign(window.NP_MINNA_VOCAB, {
 きせん|汽船|tàu thủy hơi nước
 おおぜいの|大勢の|đông người
 はこびます|運びます|vận chuyển
-りようします|利用します|sử dụng
-じゆうに|自由に|tự do`,
+りようします|利用します|sử dụng`,
 37: `ほめます|褒めます|khen
 しかります||mắng
 さそいます|誘います|mời, rủ
@@ -474,7 +461,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 ぎじゅつ|技術|kỹ thuật
 とち|土地|đất đai
 そうおん|騒音|tiếng ồn
-りようします|利用します|sử dụng
 アクセス||đường đi đến
 きんかくじ|金閣寺|chùa Vàng
 こくほう|国宝|quốc bảo
@@ -487,14 +473,13 @@ Object.assign(window.NP_MINNA_VOCAB, {
 ねずみ||chuột
 いっぴきもいません|一匹もいません|không có con nào`,
 38: `そだてます|育てます|nuôi dạy, trồng
-はこびます|運びます|vận chuyển
 なくなります|亡くなります|qua đời
 にゅういんします|入院します|nhập viện
 たいいんします|退院します|ra viện
 いれます|入れます|bật (công tắc)
 きります|切ります|tắt (công tắc)
 かけます|掛けます|khóa
-つきます||nói dối (うそを～)
+うそをつきます||nói dối
 きもちがいい|気持ちがいい|dễ chịu
 きもちがわるい|気持ちが悪い|khó chịu
 おおきな|大きな|to lớn
@@ -505,11 +490,9 @@ Object.assign(window.NP_MINNA_VOCAB, {
 えきまえ|駅前|trước ga
 かいがん|海岸|bờ biển
 こうじょう|工場|nhà máy
-むら|村|làng
 かな||chữ kana
 ゆびわ|指輪|nhẫn
 でんげん|電源|nguồn điện
-しゅうかん|習慣|thói quen
 けんこう|健康|sức khỏe
 ～せい|～製|sản xuất tại …
 おととし||năm kia
@@ -533,7 +516,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 じかんがたちます|時間がたちます|thời gian trôi qua
 だいすき|大好き|rất thích
 ～てん|～点|… điểm
-クラス||lớp
 けんかします||cãi nhau
 ふしぎ|不思議|kỳ lạ`,
 39: `こたえます|答えます|trả lời
@@ -544,7 +526,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 びっくりします||giật mình
 がっかりします||thất vọng
 あんしんします|安心します|yên tâm
-けんかします||cãi nhau
 りこんします|離婚します|ly hôn
 ふとります|太ります|béo lên
 やせます||gầy đi
@@ -557,7 +538,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 かなしい|悲しい|buồn
 はずかしい|恥ずかしい|xấu hổ
 しゅしょう|首相|thủ tướng
-じしん|地震|động đất
 つなみ|津波|sóng thần
 たいふう|台風|bão
 かみなり|雷|sấm sét
@@ -590,14 +570,12 @@ Object.assign(window.NP_MINNA_VOCAB, {
 40: `かぞえます|数えます|đếm
 はかります|測ります|đo
 たしかめます|確かめます|xác nhận
-あいます|合います|vừa (cỡ)
 しゅっぱつします|出発します|xuất phát
 とうちゃくします|到着します|đến nơi
 よいます|酔います|say
 うまくいきます||thuận lợi
 でます|出ます|ra (câu hỏi)
 そうだんします|相談します|bàn bạc
-ひつよう|必要|cần thiết
 てんきよほう|天気予報|dự báo thời tiết
 ぼうねんかい|忘年会|tiệc tất niên
 しんねんかい|新年会|tiệc tân niên
@@ -631,7 +609,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 うんてんしゅ|運転手|tài xế
 はなれた|離れた|cách xa
 きゅうに|急に|đột nhiên
-ちから|力|sức
 いっしょうけんめい|一生懸命|hết sức
 はんにん|犯人|thủ phạm
 てにいれます|手に入れます|có được
@@ -639,8 +616,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 41: `いただきます||nhận (khiêm nhường)
 くださいます||cho (tôn kính)
 やります||cho (người dưới, động vật)
-あげます|上げます|nâng
-さげます|下げます|hạ
 しんせつにします|親切にします|đối xử tử tế
 かわいい||dễ thương
 めずらしい|珍しい|hiếm
@@ -677,13 +652,11 @@ Object.assign(window.NP_MINNA_VOCAB, {
 このあいだ|この間|hôm trước
 ひとこと|一言|một lời
 ～ずつ||mỗi …
-ふたり|二人|hai người
 おたく|お宅|nhà (người khác)
 どうぞおしあわせに|どうぞお幸せに|chúc hạnh phúc
 むかしばなし|昔話|truyện cổ tích
 ある～||… nọ
 おとこ|男|đàn ông
-こどもたち|子どもたち|bọn trẻ
 いじめます||bắt nạt
 かめ||con rùa
 たすけます|助けます|cứu
@@ -699,18 +672,15 @@ Object.assign(window.NP_MINNA_VOCAB, {
 わかします|沸かします|đun sôi
 まぜます|混ぜます|trộn
 けいさんします|計算します|tính toán
-ならびます|並びます|xếp hàng
 じょうぶ|丈夫|bền, chắc khỏe
 アパート||căn hộ
 べんごし|弁護士|luật sư
 おんがくか|音楽家|nhạc sĩ
-こどもたち|子どもたち|trẻ em
 しぜん|自然|thiên nhiên
 きょういく|教育|giáo dục
 ぶんか|文化|văn hóa
 しゃかい|社会|xã hội
 せいじ|政治|chính trị
-ほうりつ|法律|pháp luật
 せんそう|戦争|chiến tranh
 へいわ|平和|hòa bình
 もくてき|目的|mục đích
@@ -726,19 +696,13 @@ Object.assign(window.NP_MINNA_VOCAB, {
 ふろしき||khăn gói đồ
 そろばん||bàn tính
 たいおんけい|体温計|nhiệt kế
-ざいりょう|材料|nguyên liệu
-ある～||… nọ
-いっしょうけんめい|一生懸命|chăm chỉ hết sức
 なぜ||tại sao
 どのくらい||bao nhiêu
 こくれん|国連|Liên Hợp Quốc
 エリーゼのために||Für Elise
 ベートーベン||Beethoven
-ボーナス||tiền thưởng
-かたち|形|hình dạng
 しょうひん|商品|sản phẩm
 つかいかた|使い方|cách dùng
-ちきゅう|地球|trái đất
 ぶんかい|分解|phân tích`,
 43: `ふえます|増えます|tăng lên
 へります|減ります|giảm đi
@@ -754,9 +718,7 @@ Object.assign(window.NP_MINNA_VOCAB, {
 うまい||ngon, giỏi
 まずい||dở
 つまらない||chán
-やさしい|優しい|hiền lành
 ガソリン||xăng
-ひ|火|lửa
 パンフレット||tờ rơi
 いまにも|今にも|sắp, như sắp
 わあ||oa
@@ -772,7 +734,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 じょうぶそう|丈夫そう|có vẻ chắc chắn`,
 44: `なきます|泣きます|khóc
 わらいます|笑います|cười
-ねむります|眠ります|ngủ
 かわきます|乾きます|khô
 ぬれます||ướt
 すべります|滑ります|trượt
@@ -795,7 +756,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 シングル||phòng đơn
 ツイン||phòng đôi
 せんたくもの|洗濯物|đồ giặt
-ホテル||khách sạn
 どういうふうになさいますか||anh/chị muốn làm thế nào ạ?
 ショート||ngắn
 ～みたいにしてください||làm giống như …
@@ -820,7 +780,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 ちゅうし|中止|hủy bỏ
 てん|点|điểm
 うめ|梅|hoa mơ
-きゅうに|急に|đột nhiên
 むりに|無理に|cố quá sức
 たのしみにしています|楽しみにしています|rất mong chờ
 いじょうです|以上です|xin hết
@@ -834,7 +793,7 @@ Object.assign(window.NP_MINNA_VOCAB, {
 めがさめます|目が覚めます|tỉnh giấc
 だいがくせい|大学生|sinh viên
 かいとう|回答|câu trả lời
-なります||kêu, reo (鳴ります)
+なります|鳴ります|kêu, reo
 セットします||đặt (giờ)
 それでも||dù vậy`,
 46: `わたします|渡します|đưa, trao
@@ -842,9 +801,7 @@ Object.assign(window.NP_MINNA_VOCAB, {
 でます|出ます|(xe buýt) chạy
 とどきます|届きます|được gửi đến
 にゅうがくします|入学します|nhập học
-そつぎょうします|卒業します|tốt nghiệp
 やきます|焼きます|nướng
-やけます|焼けます|được nướng
 るす|留守|vắng nhà
 たくはいびん|宅配便|dịch vụ giao hàng
 げんいん|原因|nguyên nhân
@@ -864,9 +821,7 @@ Object.assign(window.NP_MINNA_VOCAB, {
 げんき|元気|sức khỏe`,
 47: `ふきます|吹きます|(gió) thổi
 もえます|燃えます|cháy
-なくなります|亡くなります|qua đời
 あつまります|集まります|tập trung
-わかれます|別れます|chia tay
 します||(có mùi, vị, âm thanh)
 きびしい|厳しい|nghiêm khắc
 ひどい||tồi tệ
@@ -888,23 +843,18 @@ Object.assign(window.NP_MINNA_VOCAB, {
 どうも||có vẻ như
 こいびと|恋人|người yêu
 あいて|相手|đối phương
-しりあいます|知り合います|quen biết
 けしょう|化粧|trang điểm
 せわ|世話|chăm sóc
 じょせい|女性|phụ nữ
 だんせい|男性|đàn ông
 ながいき|長生き|sống lâu
-りゆう|理由|lý do
 かんけい|関係|quan hệ`,
 48: `おろします|降ろします|cho xuống
 とどけます|届けます|đưa đến
-せわをします|世話をします|chăm sóc
 ろくおんします|録音します|ghi âm
-いや|嫌|ghét
 じゅく|塾|lớp học thêm
 せいと|生徒|học sinh
 ファイル||tập tài liệu
-じゆうに|自由に|tự do
 ～かん|～間|trong khoảng …
 いいことですね||tốt quá nhỉ
 おいそがしいですか|お忙しいですか|anh/chị có bận không?
@@ -925,7 +875,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 とらえます||nắm bắt
 ～にとって||đối với …`,
 49: `つとめます|勤めます|làm việc (cho công ty)
-やすみます|休みます|nghỉ ngơi
 かけます|掛けます|ngồi (ghế)
 すごします|過ごします|trải qua
 よります|寄ります|ghé qua
@@ -984,9 +933,7 @@ Object.assign(window.NP_MINNA_VOCAB, {
 ほうそうします|放送します|phát sóng
 とります|撮ります|quay (phim)
 しょうきん|賞金|tiền thưởng
-しぜん|自然|thiên nhiên
 きりん||hươu cao cổ
-ぞう|象|con voi
 ころ||thời
 かないます||thành hiện thực
 ひとことよろしいでしょうか|一言よろしいでしょうか|tôi xin nói vài lời được không ạ?
@@ -994,7 +941,6 @@ Object.assign(window.NP_MINNA_VOCAB, {
 こころから|心から|từ đáy lòng
 かんしゃします|感謝します|cảm tạ
 はいけい|拝啓|kính gửi (mở đầu thư)
-うつくしい|美しい|đẹp
 おげんきでいらっしゃいますか|お元気でいらっしゃいますか|anh/chị có khỏe không ạ?
 めいわくをかけます|迷惑をかけます|làm phiền
 いかします|生かします|tận dụng

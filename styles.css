@@ -533,7 +533,7 @@ button.quick-card{text-align:left;font:inherit;cursor:pointer}
 .mn-score{display:flex;flex-wrap:wrap;gap:4px;font-size:11px}.mn-score i{font-style:normal;background:#f1f5f3;border-radius:6px;padding:1px 4px}
 .mn-tests{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .mn-table td{transition:background .15s}
-.mn-table.hide-m td.mn-m:not(.shown),.mn-table.hide-r td.mn-r:not(.shown),.mn-table.hide-w td.mn-w:not(.shown){color:transparent;background:repeating-linear-gradient(135deg,#e3ebe7 0 6px,#edf3f0 6px 12px);border-radius:6px;cursor:pointer;user-select:none}
+.mn-table.hide-m td.mn-m:not(.shown),.mn-table.hide-r td.mn-r:not(.shown),.mn-table.hide-w td.mn-w:not(.shown),.mn-table.hide-w td.mn-r:not(.shown){color:transparent;background:repeating-linear-gradient(135deg,#e3ebe7 0 6px,#edf3f0 6px 12px);border-radius:6px;cursor:pointer;user-select:none}
 .mn-table tr.mine td:first-child{box-shadow:inset 3px 0 0 #7cc39a}
 .mn-missdot{color:#e0794f;font-size:11px;margin-left:4px}
 .mn-add summary{cursor:pointer;margin-top:10px;font-weight:600}

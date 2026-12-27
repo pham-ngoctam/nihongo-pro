@@ -432,8 +432,7 @@ window.NP_MINNA_VOCAB = {
 いっしょにいかがですか|一緒にいかがですか|cùng đi nhé?
 だめですか||không được à?
 またこんどおねがいします|また今度お願いします|hẹn dịp khác nhé`,
-10: `あります||có (đồ vật)
-います||có (người, động vật)
+10: `います||có (người, động vật)
 いろいろ||nhiều loại
 おとこのひと|男の人|người đàn ông
 おんなのひと|女の人|người phụ nữ
@@ -550,7 +549,6 @@ window.NP_MINNA_VOCAB = {
 からい|辛い|cay
 おもい|重い|nặng
 かるい|軽い|nhẹ
-いい||thích, chọn (cái gì)
 きせつ|季節|mùa
 はる|春|mùa xuân
 なつ|夏|mùa hè
@@ -679,8 +677,6 @@ window.NP_MINNA_VOCAB = {
 こうこう|高校|trường cấp ba
 はいしゃ|歯医者|nha sĩ
 どくしん|独身|độc thân
-すみません||xin lỗi
-みなさん|皆さん|mọi người
 おもいだします|思い出します|nhớ ra
 いらっしゃいます||có, ở (tôn kính)`,
 16: `のります|乗ります|đi, lên (tàu, xe)
@@ -762,7 +758,6 @@ window.NP_MINNA_VOCAB = {
 のど||họng
 いたい|痛い|đau
 かぜ|風邪|cảm cúm
-それから||sau đó
 おだいじに|お大事に|chúc mau khỏe`,
 18: `できます||có thể
 あらいます|洗います|rửa
@@ -810,7 +805,6 @@ window.NP_MINNA_VOCAB = {
 だんだん||dần dần
 もうすぐ||sắp
 おかげさまで||nhờ trời, nhờ anh/chị
-でも||nhưng
 かんぱい|乾杯|cạn ly
 ダイエット||ăn kiêng
 むり|無理|quá sức, không thể
@@ -835,8 +829,7 @@ window.NP_MINNA_VOCAB = {
 みんなで||mọi người cùng
 ～けど||nhưng (thân mật)
 おなかがいっぱいです||no bụng
-よかったら||nếu được thì
-いろいろ||nhiều thứ`,
+よかったら||nếu được thì`,
 21: `おもいます|思います|nghĩ
 いいます|言います|nói
 かちます|勝ちます|thắng
@@ -892,7 +885,6 @@ window.NP_MINNA_VOCAB = {
 ロボット||người máy
 ユーモア||sự hài hước
 つごう|都合|sự thuận tiện
-よく||thường
 えーと||để xem…
 おめでとうございます||chúc mừng
 おさがしですか|お探しですか|anh/chị đang tìm gì ạ?
