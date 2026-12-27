@@ -92,11 +92,13 @@ function save() {
   renderTopStats();
   if (cloud.user) { clearTimeout(syncTimer); syncTimer = setTimeout(cloud.push, 1500); }
 }
+const yesterday = () => { const y = new Date(); y.setDate(y.getDate() - 1); return `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`; };
+// chuỗi đang còn: học hôm nay hoặc hôm qua; bỏ một ngày → 0 (không hiện số cũ)
+const curStreak = () => P.lastStudy === today() || P.lastStudy === yesterday() ? P.streak || 0 : 0;
 function touchStreak() {
   const t = today();
   if (P.lastStudy === t) return;
-  const y = new Date(); y.setDate(y.getDate() - 1);
-  const yStr = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
+  const yStr = yesterday();
   P.streak = P.lastStudy === yStr ? (P.streak || 0) + 1 : 1;
   P.lastStudy = t;
 }
@@ -107,7 +109,7 @@ function currentLevel() {
 }
 function renderTopStats() {
   $("#xpPill").textContent = `⭐ ${P.xp || 0} XP`;
-  $("#streakPill").textContent = `🔥 ${P.streak || 0} ngày`;
+  $("#streakPill").textContent = `🔥 ${curStreak()} ngày`;
 }
 
 /* ---------- từ điển nội bộ ---------- */
@@ -119,22 +121,34 @@ Object.keys(K).forEach((lv) => K[lv].forEach(([k, hv, on, kun, vi, ex, en]) => {
 const wordById = Object.fromEntries(DICT.map((d) => [d.id, d]));
 
 // Bảng ánh xạ cho phân tích văn bản: dạng nguyên + gốc chia của động từ / tính từ
-const SURFACE = new Map(); const STEMS = new Map(); let MAXLEN = 1;
+const SURFACE = new Map(); const STEMS = new Map(); let MAXLEN = 1; const AFX = { suf: new Map(), pre: new Map() }, SINGLE = new Map();
 const GODAN_NEXT = { "う": "わいうえおっ", "く": "かきくけこい", "ぐ": "がぎぐげごい", "す": "さしすせそ", "つ": "たちつてとっ", "ぬ": "なにぬねのん", "ぶ": "ばびぶべぼん", "む": "まみむめもん", "る": "らりるれろっ" };
 const IE_ROW = "いきぎしじちぢにひびぴみりえけげせぜてでねへべぺめれ";
 DICT.forEach((d) => {
   const r = d.r.split(/[／;、]\s*/)[0].replace(/^～/, "");
-  d.w.split(/;\s*/).map((f) => f.replace(/^～|～$/g, "")).filter(Boolean).forEach((w) => {
+  d.w.split(/;\s*/).forEach((f0) => {
+    const w = f0.replace(/^[～〜]|[～〜]$/g, ""); if (!w) return;
+    // hậu tố ～者（しゃ）/ tiền tố 来～（らい）: bảng riêng, chỉ dùng khi đứng sau / trước chữ Hán
+    const r0 = d.r.split(/[／;、]\s*/)[0];
+    if (/^[～〜]/.test(f0) || /[～〜]$/.test(f0) || /^[～〜]|[～〜]$/.test(r0)) { const M = /^[～〜]/.test(f0) || /^[～〜]/.test(r0) ? AFX.suf : AFX.pre; if (!M.has(w)) M.set(w, []); M.get(w).push(d); MAXLEN = Math.max(MAXLEN, w.length); return; }
     if (!SURFACE.has(w)) SURFACE.set(w, d);
+    if ([...w].length === 1 && hasKanji(w)) { if (!SINGLE.has(w)) SINGLE.set(w, []); SINGLE.get(w).push(d); }
     MAXLEN = Math.max(MAXLEN, w.length);
     if (!hasKanji(w) || w.length < 2) return;
     const last = w.slice(-1), prev = w.slice(-2, -1);
-    if (last === "る" && IE_ROW.includes(prev)) STEMS.set(w.slice(0, -1), { d, next: null, rs: r.slice(0, -1), stem: w.slice(0, -1) }); // nhóm 2
-    if (GODAN_NEXT[last]) STEMS.set(w.slice(0, -1) + "#" + last, { d, next: GODAN_NEXT[last], rs: r.slice(0, -1), stem: w.slice(0, -1) });
-    if (last === "い" && !"きれい".includes(w)) STEMS.set(w.slice(0, -1) + "#adj", { d, next: "くかけさそ", rs: r.slice(0, -1), stem: w.slice(0, -1) });
+    if (last === "る" && IE_ROW.includes(prev) && !STEMS.has(w.slice(0, -1))) STEMS.set(w.slice(0, -1), { d, next: null, rs: r.slice(0, -1), stem: w.slice(0, -1) }); // nhóm 2
+    if (GODAN_NEXT[last] && !STEMS.has(w.slice(0, -1) + "#" + last)) STEMS.set(w.slice(0, -1) + "#" + last, { d, next: GODAN_NEXT[last], rs: r.slice(0, -1), stem: w.slice(0, -1) });
+    if (last === "い" && !"きれい".includes(w) && !STEMS.has(w.slice(0, -1) + "#adj")) STEMS.set(w.slice(0, -1) + "#adj", { d, next: "くかけさそ", rs: r.slice(0, -1), stem: w.slice(0, -1) });
   });
 });
+// địa danh hay gặp (không có trong danh sách từ vựng JLPT) — để 東京 không bị tách thành 東 + 京
+"東京:とうきょう:Tokyo|大阪:おおさか:Osaka|京都:きょうと:Kyoto|北海道:ほっかいどう:Hokkaido|沖縄:おきなわ:Okinawa|名古屋:なごや:Nagoya|横浜:よこはま:Yokohama|福岡:ふくおか:Fukuoka|神戸:こうべ:Kobe|奈良:なら:Nara|広島:ひろしま:Hiroshima|札幌:さっぽろ:Sapporo|仙台:せんだい:Sendai|千葉:ちば:Chiba|埼玉:さいたま:Saitama|神奈川:かながわ:Kanagawa|静岡:しずおか:Shizuoka|新宿:しんじゅく:Shinjuku|渋谷:しぶや:Shibuya|池袋:いけぶくろ:Ikebukuro|上野:うえの:Ueno|浅草:あさくさ:Asakusa|秋葉原:あきはばら:Akihabara|品川:しながわ:Shinagawa|銀座:ぎんざ:Ginza|原宿:はらじゅく:Harajuku|富士山:ふじさん:núi Phú Sĩ|九州:きゅうしゅう:Kyushu|四国:しこく:Shikoku|本州:ほんしゅう:Honshu|関東:かんとう:vùng Kanto|関西:かんさい:vùng Kansai|成田:なりた:Narita|羽田:はねだ:Haneda|中国:ちゅうごく:Trung Quốc|韓国:かんこく:Hàn Quốc|米国:べいこく:Mỹ|英国:えいこく:Anh|東南アジア:とうなんあじあ:Đông Nam Á|田中:たなか:Tanaka (họ)|山田:やまだ:Yamada (họ)|佐藤:さとう:Sato (họ)|鈴木:すずき:Suzuki (họ)|高橋:たかはし:Takahashi (họ)|木村:きむら:Kimura (họ)|中村:なかむら:Nakamura (họ)|小林:こばやし:Kobayashi (họ)|渡辺:わたなべ:Watanabe (họ)".split("|").forEach((x) => {
+  const [w, r, m] = x.split(":"); if (SURFACE.has(w)) return; SURFACE.set(w, { w, r, m: m + (/\(họ\)/.test(m) ? "" : " (địa danh)"), lv: "地名", id: w + "|" + r }); MAXLEN = Math.max(MAXLEN, w.length);
+});
 const stemList = [...STEMS.values()].map((s) => ({ ...s, stem: s.stem || s.d.w.slice(0, -1) }));
+stemList.forEach((s) => { if (/^(行く|いく)$/.test(s.d.w) && s.next) s.next += "っ"; }); // 行く → 行って, 行った (bất quy tắc)
+// 来る (bất quy tắc): 来て/来た/来ます → き, 来ない/来られる/来よう/来させる → こ
+{ const d = DICT.find((x) => x.w === "来る" && x.r === "くる"); if (d) stemList.push({ d, next: "てたま", rs: "き", stem: "来" }, { d, next: "なられよさ", rs: "こ", stem: "来" }); }
 const stemByText = new Map(); stemList.forEach((s) => { if (!stemByText.has(s.stem)) stemByText.set(s.stem, []); stemByText.get(s.stem).push(s); });
 
 /* Số + lượng từ: 七時 → しちじ, 三本 → さんぼん, 何人 → なんにん, 一日中 → いちにちじゅう (từ điển đọc từng chữ sẽ sai) */
@@ -217,11 +231,23 @@ function analyze(text) {
     }
     for (let len = Math.min(MAXLEN, text.length - i); len >= 1; len--) {
       const s = text.substr(i, len);
-      if (SURFACE.has(s) && (len > 1 || hasKanji(s))) { hit = { t: "word", s, d: SURFACE.get(s), rs: SURFACE.get(s).r.split(/[／;、]\s*/)[0].replace(/^～/, "") }; break; }
+      const pk = /[一-鿿々0-9０-９〇]/.test(text[i - 1] || ""), nk = /[一-鿿々]/.test(text[i + len] || "");
+      // tiền tố (今～, 来～) không dùng khi ngay sau là động từ (今言った, 来て); bỏ 一～（ひと）vì 一 đứng trước chữ Hán thường đọc いち
+      const nextVerb = nk && [1, 2].some((L) => stemByText.has(text.substr(i + len, L)));
+      const af = pk && AFX.suf.get(s) || !pk && nk && !nextVerb && s !== "一" && AFX.pre.get(s);
+      if (af) { let d = af[0]; if (s === "中") d = af.find((x) => /じゅう/.test(x.r) === /[日年界国晩夜体週月中]/.test(text[i - 1] || "")) || d; hit = { t: "word", s, d, rs: d.r.split(/[／;、]\s*/)[0].replace(/^[～〜]|[～〜]$/g, "") }; break; }
+      let sd = SURFACE.get(s);
+      // chữ Hán đơn có nhiều cách đọc (市 し/いち, 他 た/ほか, 数 すう/かず): chọn từ cấp thấp hơn; cùng cấp thì đứng một mình → âm Kun, trong từ ghép → âm On
+      if (sd && SINGLE.has(s) && SINGLE.get(s).length > 1 && KANJI_MAP[s]) {
+        const on = String(KANJI_MAP[s].on || "").split(/[・、\s]+/).map(kataToHira), isOn = (d) => on.includes(kataToHira(d.r.split(/[／;、]\s*/)[0]));
+        const L = SINGLE.get(s), lo = Math.min(...L.map((d) => LEVELS.indexOf(d.lv))), top = L.filter((d) => LEVELS.indexOf(d.lv) === lo); // từ thông dụng hơn (cấp thấp) trước
+        sd = top.find((d) => isOn(d) === (pk || nk)) || top[0];
+      }
+      if (sd && (len > 1 || hasKanji(s))) { let rs = sd.r.split(/[／;、]\s*/)[0].replace(/^～/, ""); if (s === "何") rs = /^[でだとのじ]/.test(text[i + 1] || "") ? "なん" : "なに"; hit = { t: "word", s, d: sd, rs }; break; }
       const cands = stemByText.get(s);
       if (cands && hasKanji(s)) {
         const nx = text[i + len] || "";
-        const c = cands.find((x) => x.next === null ? /[ますたてなよれらろさせ]/.test(nx) : x.next.includes(nx));
+        const c = cands.slice().sort((a, b) => LEVELS.indexOf(a.d.lv) - LEVELS.indexOf(b.d.lv)).find((x) => x.next === null ? /[ますたてなよれらろさせ]/.test(nx) : x.next.includes(nx));
         if (c) { hit = { t: "word", s, d: c.d, rs: c.rs, inflected: true }; break; }
       }
     }
@@ -645,6 +671,32 @@ views.dict = (q) => {
   $("#dictQ").addEventListener("input", (e) => renderDict(e.target.value.trim()));
   renderDict(q);
 };
+/* Dạng chia → dạng từ điển (行った → 行く, いきました → いく, 食べたくない → 食べる, 高かった → 高い) — để tra được từ gặp trong câu */
+const DEINF = [
+  ["ませんでした", ["る", "う", "く", "ぐ", "す", "つ", "ぬ", "ぶ", "む"], "masu"], ["ました", "masu"], ["ません", "masu"], ["ましょう", "masu"], ["ます", "masu"], ["たい", "masu"], ["たかった", "masu"], ["たくない", "masu"], ["ながら", "masu"], ["なさい", "masu"],
+  ["なかった", "nai"], ["ない", "nai"], ["なくて", "nai"], ["ないで", "nai"], ["なければ", "nai"],
+  ["った", ["う", "つ", "る"]], ["って", ["う", "つ", "る"]], ["んだ", ["む", "ぶ", "ぬ"]], ["んで", ["む", "ぶ", "ぬ"]], ["いた", ["く"]], ["いて", ["く"]], ["いだ", ["ぐ"]], ["いで", ["ぐ"]], ["した", ["す", "する"]], ["して", ["す", "する"]],
+  ["た", ["る"]], ["て", ["る"]], ["ば", "e"], ["よう", ["る"]], ["られる", ["る"]], ["させる", ["る"]], ["される", ["する"]], ["させられる", ["る"]], ["ている", null], ["てる", null], ["ていた", null], ["ています", null], ["ていました", null], ["ちゃう", null],
+  ["かった", ["い"]], ["くない", ["い"]], ["くなかった", ["い"]], ["くて", ["い"]], ["く", ["い"]], ["ければ", ["い"]], ["さ", ["い"]], ["そう", ["い", "る"]]
+];
+const I2U = { い: "う", き: "く", ぎ: "ぐ", し: "す", ち: "つ", に: "ぬ", び: "ぶ", み: "む", り: "る" }, A2U = { わ: "う", か: "く", が: "ぐ", さ: "す", た: "つ", な: "ぬ", ば: "ぶ", ま: "む", ら: "る" }, E2U = { え: "う", け: "く", げ: "ぐ", せ: "す", て: "つ", ね: "ぬ", べ: "ぶ", め: "む", れ: "る" };
+function deinflect(q, depth = 0) {
+  const out = new Set(); if (!q || depth > 2 || [...q].length < 2) return out;
+  const IRR = { 行った: "行く", 行って: "行く", いった: "いく", いって: "いく", 来た: "来る", 来て: "来る", 来ない: "来る", 来ます: "来る", きた: "くる", きて: "くる", こない: "くる", きます: "くる", した: "する", して: "する", しない: "する", します: "する" };
+  if (IRR[q]) out.add(IRR[q]);
+  for (const [suf, a, kind] of DEINF.map((x) => typeof x[1] === "string" ? [x[0], null, x[1]] : x)) {
+    if (!q.endsWith(suf) || q.length <= suf.length || (depth > 0 && /^(く|さ|そう)$/.test(suf))) continue;
+    const st = q.slice(0, -suf.length), last = st.slice(-1);
+    if (kind === "masu") { out.add(st + "る"); if (I2U[last]) out.add(st.slice(0, -1) + I2U[last]); if (st === "し") out.add("する"); if (st === "き") out.add("くる"); }
+    else if (kind === "nai") { out.add(st + "る"); if (A2U[last]) out.add(st.slice(0, -1) + A2U[last]); if (st === "し") out.add("する"); if (st === "こ") out.add("くる"); }
+    else if (kind === "e") { if (E2U[last]) out.add(st.slice(0, -1) + E2U[last]); out.add(st + "る"); }
+    else if (a === null) { out.add(st + "る"); out.add(st + "う"); [...deinflect(st + "て", depth + 1)].forEach((x) => out.add(x)); }
+    else a.forEach((e) => out.add(st + e));
+  }
+  [...out].forEach((x) => deinflect(x, depth + 1).forEach((y) => out.add(y)));
+  [...out].forEach((x) => { if (x.endsWith("する") && x.length > 2) out.add(x.slice(0, -2)); }); // 勉強する → 勉強
+  out.delete(q); return out;
+}
 function searchDict(q) {
   if (!q) return { words: [], kanji: [], grammar: [] };
   const rv = isRomaji(q) ? romajiVariants(q) : null;
@@ -661,7 +713,10 @@ function searchDict(q) {
     if (qn.length >= 2 && wordRe.test(mf)) return 3;
     return 9;
   };
-  const words = DICT.map((d) => [score(d), d]).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0] || a[1].w.length - b[1].w.length).map(([, d]) => d).slice(0, 60);
+  // dạng chia: thêm từ gốc khớp chính xác
+  const base = !rv && /[ぁ-ゖ]$/.test(q) ? [...deinflect(kataToHira(q))].concat([...deinflect(q)]) : [], bh = new Set(base.map(kataToHira));
+  const score0 = score; const score2 = (d) => { const s = score0(d); if (s <= 0.5 || !base.length) return s; return base.includes(d.w) || kataToHira(d.r).split(/\s*[;／]\s*/).some((r) => bh.has(r)) ? 0.6 : s; };
+  const words = DICT.map((d) => [score2(d), d]).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0] || a[1].w.length - b[1].w.length).map(([, d]) => d).slice(0, 60);
   const kanji = Object.values(KANJI_MAP).filter((k) => q.includes(k.k) || fold(k.hv) === qf || (qf.length >= 2 && fold(k.m).includes(qf)) || kataToHira(k.on).split("・").some((x) => qhs.includes(x)) || k.kun.replace(/[()]/g, "").split("・").some((x) => qhs.includes(x))).slice(0, 20);
   const grammar = LEVELS.flatMap((l) => C.grammar[l].map((g) => ({ g, l }))).filter(({ g }) => g[0].includes(q) || (qf.length >= 2 && fold(g[1]).includes(qf)) || (q.length >= 2 && g[0].replace(/[～〜]/g, "").includes(q.replace(/[～〜]/g, "")))).slice(0, 15);
   return { words, kanji, grammar, rv };
@@ -1450,7 +1505,7 @@ function examResult(run, per, score, total) {
 views.progress = () => {
   const hist = P.examHistory.slice(-10);
   main(`${pageHead("PROGRESS", "Tiến độ cá nhân", "")}
-  <section class="stats-grid"><article class="stat-card"><span>⭐</span><b>${P.xp}</b><small>XP</small></article><article class="stat-card"><span>🔥</span><b>${P.streak}</b><small>Chuỗi ngày học</small></article>
+  <section class="stats-grid"><article class="stat-card"><span>⭐</span><b>${P.xp}</b><small>XP</small></article><article class="stat-card"><span>🔥</span><b>${curStreak()}</b><small>Chuỗi ngày học</small></article>
   <article class="stat-card"><span>🧠</span><b>${P.known.length}</b><small>Từ đã thuộc / ${DICT.length}</small></article><article class="stat-card"><span>📝</span><b>${P.examHistory.length}</b><small>Lần thi thử</small></article></section>
   <article class="content-card"><h2>Lộ trình</h2>${LEVELS.map((l) => { const d = unitsDone(l), n = unitCount(l); const kn = (C.vocab[l] || []).filter((w) => P.known.includes(w[0] + "|" + w[1])).length; return `<div class="per-row"><span>${LEVEL_INFO[l].name}</span><div class="progress-track"><div class="progress-fill" style="width:${d / n * 100}%"></div></div><b>${d}/${n} bài · ${kn}/${C.vocab[l].length} từ</b></div>`; }).join("")}</article>
   <article class="content-card"><h2>Thi thử gần đây</h2>${hist.length ? `<div class="bars">${hist.map((h) => { const p = Math.round(h.score / Math.max(1, h.total) * 100); return `<div class="bar-col" title="${esc(h.title)} — ${p}%"><div class="bar" style="height:${Math.max(4, p)}%"></div><small>${p}%</small></div>`; }).join("")}</div>
@@ -1748,7 +1803,7 @@ $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("#
 $("#globalSearch").addEventListener("submit", (e) => { e.preventDefault(); const v = $("#globalQ").value.trim(); if (v) go("#/dict/" + encodeURIComponent(v)); });
 
 /* API cho features.js */
-window.NP_API = { furi: (t) => rubyFix(qHTML(furiMark(t, "N5", true))), loadFuri, distract: DX, sayR, realAudioCard, voiceTipCard, $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
+window.NP_API = { deinflect, analyze, furi: (t) => rubyFix(qHTML(furiMark(t, "N5", true))), loadFuri, distract: DX, sayR, realAudioCard, voiceTipCard, $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
 
 /* ---------- khởi động ---------- */
 renderTopStats(); updateIdentity(); router(); cloud.init();

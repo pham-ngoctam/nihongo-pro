@@ -3,7 +3,7 @@
    Dùng chung các hàm của app.js qua window.NP_API. */
 (function () {
 "use strict";
-const { $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts } = window.NP_API;
+const { $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, deinflect, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts } = window.NP_API;
 
 /* ---------- Dịch máy sang tiếng Việt ---------- */
 const MT = {
@@ -123,7 +123,7 @@ async function jmdSearchInto(q) {
   q = (q || "").trim();
   let qq = q, alts = [], longs = [];
   if (isRomaji(q)) { const v = romajiVariants(q); alts = v.main; longs = v.long.slice(0, 8); qq = alts.join("・"); }
-  else alts = [q];
+  else { alts = [q]; if (/[ぁ-ゖ]$/.test(q)) longs = [...new Set([...deinflect(q), ...deinflect(kataToHira(q))])].slice(0, 12); } // dạng chia → chỉ lấy từ gốc khớp chính xác
   if (!alts.length || !/[぀-ヿ㐀-鿿豈-﫿々]/.test(qq)) { box.innerHTML = ""; return; }
   const tok = ++jmdToken; box.innerHTML = `<article class="content-card"><p class="muted">Đang tìm trong từ điển JMdict…</p></article>`;
   try {
