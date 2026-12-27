@@ -64,6 +64,7 @@ Bấm **Thi thử JLPT → Đề của bạn → Chép mẫu** để có mẫu �
 - `kanji-extra.js` — ~730 kanji Jōyō/Jinmeiyō ngoài danh sách JLPT (Hán Việt + nghĩa Việt)
 - `kvg/` — dữ liệu nét viết KanjiVG (~3.000 kanji + kana)
 - `vendor/kanjicanvas/` — bộ nhận dạng chữ viết tay (tải khi mở ô vẽ)
+- `vendor/kuromoji/` — bộ phân tích hình thái kuromoji.js + từ điển IPADIC (~18 MB, tải khi mở trang Phân tích văn bản, chạy trong Web Worker; có trong gói offline)
 - `dict/` — JMdict (~217.000 mục) chia 512 phần, tạo từ gói @johnmorrisdotca/jisho (dữ liệu JMdict © EDRDG, CC BY-SA 4.0)
 - `exam.js` — đề rút gọn N5–N1
 - `exams-full.js`, `exams-full-n4.js`, `exams-full-n3.js`, `exams-full-n2.js`, `exams-full-n1.js` — đề thi thử đầy đủ 第1回 (N5 67 câu, N4 85, N3 102, N2 107, N1 108)
@@ -103,5 +104,6 @@ Khi chưa cấu hình, trang chạy chế độ khách, tiến độ lưu trong 
 - Nghĩa tiếng Anh của từ: dựa trên JMdict; âm Hán Việt, On, Kun, nghĩa kanji: KANJIDIC2 — © Electronic Dictionary Research and Development Group, giấy phép CC BY-SA 4.0 (https://www.edrdg.org/edrdg/licence.html). Các file `vocab.js`, `kanji.js`, `kanji-extra.js` và thư mục `dict/` được chia sẻ theo cùng giấy phép.
 - Thứ tự nét viết (`kvg/`): KanjiVG © Ulrich Apel, giấy phép CC BY-SA 3.0 (https://kanjivg.tagaini.net), lấy qua gói npm @madcat/kanjivg; xem `kvg/COPYING`.
 - Vẽ tay tra kanji (`vendor/kanjicanvas/`): KanjiCanvas © Dominik Klein, Seth Clydesdale — giấy phép MIT (https://github.com/asdfjkl/kanjicanvas).
+- Phân tích văn bản (`vendor/kuromoji/`): kuromoji.js © Takuya Asano, giấy phép Apache 2.0 (https://github.com/takuyaa/kuromoji.js), kèm từ điển mecab-ipadic (xem `vendor/kuromoji/NOTICE.md`). Hàm tải từ điển được sửa để dùng fetch (chạy offline qua service worker).
 - Dịch máy: dùng bộ dịch tích hợp của trình duyệt (Chrome) nếu có, nếu không thì gửi văn bản tới MyMemory (https://mymemory.translated.net).
 - Nghĩa tiếng Việt, ngữ pháp, bài đọc, bài nghe, đề thi mô phỏng: biên soạn cho Nihongo Pro.

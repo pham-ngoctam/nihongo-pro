@@ -18,6 +18,7 @@ packs = [
     pack('audio', 'Âm thanh bài nghe & đề thi', 'Nghe hiểu, đề thi thử JLPT, EJU 聴解', 'audio', rec=False, ext='.mp3'),
     pack('audiow', 'Âm thanh từ vựng, câu ví dụ, bài đọc', 'Mọi nút 🔊 (khoảng 22.000 từ/câu)', 'audio/w', ext='.mp3'),
     pack('kvg', 'Thứ tự nét viết kanji', 'Hoạt hình nét viết của từng chữ', 'kvg'),
+    pack('morph', 'Bộ phân tích văn bản đầy đủ', 'Tách từ, cách đọc chính xác ở trang Phân tích văn bản', 'vendor/kuromoji/dict'),
     pack('ocr', 'Nhận dạng chữ trong ảnh (OCR)', 'Đọc chữ Nhật từ ảnh chụp', 'vendor/tesseract'),
 ]
 json.dump({'packs': packs}, open(os.path.join(R, 'offline.json'), 'w'), ensure_ascii=False, separators=(',', ':'))

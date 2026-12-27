@@ -27,7 +27,7 @@ self.addEventListener("install", (e) => {
     await c.put("./index.html", res);
     const urls = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]).filter((u) => !/^\/\//.test(u) && !(!u.includes("?") && DATA_RE.test("/" + u)));
     // tệp app tải sau khi mở (danh sách giọng đọc, furigana, gói offline): lưu luôn lúc cài để lúc mở app không phải ghi gì
-    const late = ["audio/w/index.js", "furigana.js", "offline.json"].map((f) => f + "?v=" + VER);
+    const late = ["audio/w/index.js", "furigana.js", "offline.json", "vendor/kuromoji/worker.js", "vendor/kuromoji/kuromoji.js"].map((f) => f + "?v=" + VER);
     await Promise.all([...new Set([...urls, ...late, "manifest.webmanifest"])].map((u) => c.add(u).catch(() => {})));
   })());
 });

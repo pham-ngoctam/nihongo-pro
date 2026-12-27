@@ -258,17 +258,96 @@ function analyze(text) {
   }
   flush(); return out;
 }
+/* ---------- Bộ phân tích hình thái đầy đủ (kuromoji.js, IPADIC ~18 MB) ----------
+   Chỉ tải khi mở trang Phân tích văn bản, chạy trong Web Worker (không giật giao diện), dùng được offline sau lần tải đầu.
+   Kết hợp với kho từ của trang: từ ghép có trong kho, số + lượng từ (三本, 七時) và vài lỗi đã biết của IPADIC được sửa lại. */
+const MORPH = {
+  w: null, ready: false, failed: false, p: null, seq: 0, wait: new Map(),
+  load() {
+    if (MORPH.p) return MORPH.p;
+    MORPH.p = new Promise((ok) => {
+      try {
+        const w = new Worker("vendor/kuromoji/worker.js?v=" + (($("script[src*='app.js']")?.src.split("v=")[1]) || "0")); MORPH.w = w;
+        w.onmessage = (e) => { const m = e.data; if ("ready" in m) { MORPH.ready = m.ready; MORPH.failed = !m.ready; ok(m.ready); return; } const cb = MORPH.wait.get(m.id); if (cb) { MORPH.wait.delete(m.id); cb(m); } };
+        w.onerror = () => { MORPH.failed = true; ok(false); };
+      } catch { MORPH.failed = true; ok(false); }
+    });
+    return MORPH.p;
+  },
+  tokenize(text) { return MORPH.load().then((r) => !r ? null : new Promise((ok) => { const id = ++MORPH.seq; MORPH.wait.set(id, (m) => ok(m.toks || null)); MORPH.w.postMessage({ id, text }); })); }
+};
+const DICT_BY_W = new Map(); DICT.forEach((d) => d.w.split(/;\s*/).forEach((f) => { if (/^[～〜]|[～〜]$/.test(f) || /^[～〜]|[～〜]$/.test(d.r.split(/[／;、]\s*/)[0])) return; /* tiền tố/hậu tố nằm ở AFX */ const w = f; if (!DICT_BY_W.has(w)) DICT_BY_W.set(w, []); DICT_BY_W.get(w).push(d); }));
+SURFACE.forEach((d, w) => { if (d.lv === "地名" && !DICT_BY_W.has(w)) DICT_BY_W.set(w, [d]); }); // địa danh, họ người
+const MORPH_FIX = { 日本: "にほん", 日本人: "にほんじん", 私: "わたし" };
+const PARTICLE = /^(助詞|助動詞|記号)$/;
+function analyzeMorph(text, raw) {
+  // vị trí từng token trong văn bản
+  const T = []; let cur = 0;
+  for (const [s, pos, pos1, base, rd] of raw) { const at = text.indexOf(s, cur); if (at < 0) continue; T.push({ s, pos, pos1, base: base === "*" ? s : base, r: kataToHira(rd || ""), i: at }); cur = at + s.length; }
+  const bound = new Set(T.map((t) => t.i)); T.forEach((t) => bound.add(t.i + t.s.length));
+  const pickD = (list, r) => { if (!list || !list.length) return null; const rr = (d) => kataToHira(d.r.split(/[／;、]\s*/)[0].replace(/^[～〜]|[～〜]$/g, "")); return list.find((d) => rr(d) === r) || list.find((d) => r && r.startsWith(rr(d).slice(0, -1)) && rr(d).length > 1) || list.slice().sort((a, b) => LEVELS.indexOf(a.lv) - LEVELS.indexOf(b.lv))[0]; };
+  const out = []; let plainAt = 0;
+  const flushTo = (i) => { if (i > plainAt) out.push({ t: "plain", s: text.slice(plainAt, i) }); };
+  for (let k = 0; k < T.length; k++) {
+    const t = T[k], i = t.i;
+    if (i < plainAt) continue;
+    // số + lượng từ
+    const nm = NUM(text, i);
+    if (nm && bound.has(i + nm.s.length) && !(DICT_BY_W.has(text.substr(i, nm.s.length + 1)))) { flushTo(i); out.push({ t: "num", s: nm.s, rs: nm.rs }); plainAt = i + nm.s.length; continue; }
+    // từ ghép có trong kho, trùm nhiều token (洗濯物, 打ち合わせ…)
+    let hit = null;
+    for (let len = Math.min(MAXLEN, text.length - i); len > t.s.length; len--) {
+      const s = text.substr(i, len); if (!bound.has(i + len) || !hasKanji(s)) continue;
+      const L = DICT_BY_W.get(s); if (L && !/[／;]/.test(L[0].r)) { hit = { t: "word", s, d: L[0], rs: kataToHira(L[0].r.replace(/^[～〜]|[～〜]$/g, "")) }; break; }
+    }
+    if (!hit) {
+      if (!hasKanji(t.s)) {
+        // từ kana có nghĩa trong kho (ありがとう, きれい…); bỏ trợ từ
+        const L = !PARTICLE.test(t.pos) && [...t.base].length >= 2 && DICT_BY_W.get(t.base);
+        if (L) { flushTo(i); out.push({ t: "word", s: t.s, d: L[0], rs: "", kana: true }); plainAt = i + t.s.length; }
+        continue;
+      }
+      let r = t.r; const prev = T[k - 1], next = T[k + 1];
+      if (MORPH_FIX[t.s]) r = MORPH_FIX[t.s];
+      if (t.s === "何" && next && /^(です|だ|で|の|と|じゃ|でしょ)/.test(next.s)) r = "なん";
+      if (t.s === "中" && t.pos1 === "接尾" && prev && /[日年界国晩夜体週月中]$/.test(prev.s)) r = "じゅう";
+      if (t.s === "他" && next && next.pos === "助詞") r = "ほか";
+      const pk = prev && prev.i + prev.s.length === i && hasKanji(prev.s.slice(-1));
+      if (/^行っ/.test(t.s) && /^おこなっ/.test(r) && !(prev && prev.s === "を")) r = "いっ" + r.slice(4); // 去年行った: いった (… を行った mới là おこなった)
+      if (t.s === "間" && r === "ま" && prev && (/^(の|この|その|あの|どの)$/.test(prev.s) || prev.pos === "形容詞")) r = "あいだ";
+      if (t.s === "後" && r === "ご" && !pk && next && /^(の|で|に|は|から|まで)$/.test(next.s)) r = "あと";
+      if (t.s === "語" && r !== "ご" && t.pos === "名詞") r = "ご";
+      if (t.s === "薬" && prev && /^(風邪|目|飲み|塗り|粉)$/.test(prev.s)) r = "ぐすり";
+      else if (t.s === "薬" && (t.pos1 !== "接尾" || (prev && /^(毎日|毎朝|毎晩|今日|昨日|明日|朝|夜|食後|食前)$/.test(prev.s)))) r = "くすり";
+      if (t.s === "親" && !pk && r === "しん") r = "おや";
+      if (t.s === "大勢") r = "おおぜい";
+      if (t.s === "物" && prev && pk && (prev.pos === "動詞" || /^(洗濯|荷|果|着|履|乗|贈|飲|食|買|読|書|忘|落|編|焼|揚|漬|揃|使い)/.test(prev.s))) r = "もの";
+      const d = t.pos1 === "接尾" ? pickD(AFX.suf.get(t.s), r) || pickD(DICT_BY_W.get(t.s), r) : pickD(DICT_BY_W.get(t.s), r) || pickD(DICT_BY_W.get(t.base), null);
+      // IPADIC viết づ/ぢ cho vài từ (預ける → あづける): theo kho của trang
+      if (d && /[づぢ]/.test(r)) { const r2 = r.replace(/づ/g, "ず").replace(/ぢ/g, "じ"), dr = kataToHira(d.r.split(/[／;、]\s*/)[0]); if (dr.startsWith(r2.slice(0, -1)) && !dr.startsWith(r.slice(0, -1))) r = r2; }
+      if (!r) { // IPADIC không biết cách đọc → để chữ Hán rời
+        flushTo(i); [...t.s].forEach((ch) => out.push(KANJI_MAP[ch] ? { t: "kanji", s: ch, k: KANJI_MAP[ch] } : { t: "plain", s: ch })); plainAt = i + t.s.length; continue;
+      }
+      hit = d ? { t: "word", s: t.s, d, rs: r } : { t: "rb", s: t.s, rs: r };
+    }
+    flushTo(i); out.push(hit); plainAt = i + hit.s.length;
+  }
+  flushTo(text.length);
+  return out;
+}
 // ruby cho từ có okurigana: tách phần kana trùng ở cuối/đầu
 function ruby(surface, reading) {
   if (!reading || !hasKanji(surface) || reading.includes("／")) return esc(surface);
   let s = surface, r = reading, pre = "", post = "";
-  while (s && r && !isKanji(s[s.length - 1]) && s[s.length - 1] === r[r.length - 1]) { post = s.slice(-1) + post; s = s.slice(0, -1); r = r.slice(0, -1); }
-  while (s && r && !isKanji(s[0]) && s[0] === r[0]) { pre += s[0]; s = s.slice(1); r = r.slice(1); }
+  const eq = (a, b) => kataToHira(a) === kataToHira(b);
+  while (s && r && !isKanji(s[s.length - 1]) && eq(s[s.length - 1], r[r.length - 1])) { post = s.slice(-1) + post; s = s.slice(0, -1); r = r.slice(0, -1); }
+  while (s && r && !isKanji(s[0]) && eq(s[0], r[0])) { pre += s[0]; s = s.slice(1); r = r.slice(1); }
   if (!s || !r) return esc(surface);
   return `${esc(pre)}<ruby>${esc(s)}<rt>${esc(r)}</rt></ruby>${esc(post)}`;
 }
-function furiganaHTML(text) {
-  return analyze(text).map((tk) => {
+function furiganaHTML(text, toks) {
+  return (toks || analyze(text)).map((tk) => {
+    if (tk.t === "rb") return `<span class="tk">${ruby(tk.s, tk.rs)}</span>`;
     if (tk.t === "word") return `<span class="tk" data-word="${esc(tk.d.id)}">${ruby(tk.s, tk.rs)}</span>`;
     if (tk.t === "num") return `<span class="tk">${ruby(tk.s, tk.rs)}</span>`;
     if (tk.t === "kanji") return `<span class="tk kj" data-kanji="${esc(tk.s)}" title="${esc(tk.k.hv)} — ${esc(tk.k.m)}">${esc(tk.s)}</span>`;
@@ -494,7 +573,7 @@ function setLevel(lv) { ui.level = lv; store.set("nihongoPro.level", lv); }
 const levelChips = (attr, active, list = LEVELS) => `<div class="toolbar" role="tablist">${list.map((l) => `<button class="chip ${l === active ? "active" : ""}" ${attr}="${l}">${l === "START" ? "Nhập môn" : l === "JY" ? "Thường dụng khác" : l}</button>`).join("")}</div>`;
 const pageHead = (eyebrow, title, lead) => `<span class="eyebrow">${eyebrow}</span><h1 class="page-title">${title}</h1>${lead ? `<p class="page-lead">${lead}</p>` : ""}`;
 const speakBtn = (text) => `<button class="icon-btn sm" data-say="${esc(text)}" aria-label="Nghe">🔊</button>`;
-function main(html) { const m = $("#main"); m.innerHTML = html + `<footer>© Nihongo Pro · Giải thích bằng tiếng Việt · Không liên kết với JLPT/JEES/Japan Foundation<br>Dữ liệu: danh sách JLPT của Jonathan Waller (CC BY), JMdict & KANJIDIC2 © EDRDG (CC BY-SA 4.0), nét viết KanjiVG © Ulrich Apel (CC BY-SA 3.0), nhận dạng chữ viết tay KanjiCanvas (MIT), giọng đọc bài nghe Microsoft Neural TTS (Keita, Nanami)</footer>`; m.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+function main(html) { const m = $("#main"); m.innerHTML = html + `<footer>© Nihongo Pro · Giải thích bằng tiếng Việt · Không liên kết với JLPT/JEES/Japan Foundation<br>Dữ liệu: danh sách JLPT của Jonathan Waller (CC BY), JMdict & KANJIDIC2 © EDRDG (CC BY-SA 4.0), nét viết KanjiVG © Ulrich Apel (CC BY-SA 3.0), nhận dạng chữ viết tay KanjiCanvas (MIT), phân tích văn bản kuromoji.js + IPADIC (Apache 2.0), giọng đọc bài nghe Microsoft Neural TTS (Keita, Nanami)</footer>`; m.focus({ preventScroll: true }); window.scrollTo(0, 0); }
 
 /* ---------- các trang ---------- */
 const views = {};
@@ -754,18 +833,27 @@ views.text = () => {
   <textarea id="textIn" rows="6" placeholder="Dán văn bản tiếng Nhật vào đây…">${esc(saved)}</textarea>
   <div class="inline-actions left"><button class="primary-btn" id="textGo">Phân tích</button><button class="secondary-btn" id="textSay">🔊 Đọc to</button><button class="secondary-btn" id="textMT">🌐 Dịch sang tiếng Việt</button><button class="secondary-btn" data-stop>⏹ Dừng</button><button class="secondary-btn" id="textSample">📝 Văn bản mẫu</button><button class="secondary-btn" id="textClear">✕ Xóa</button><label class="switch"><input type="checkbox" id="textFuri" ${ui.furigana ? "checked" : ""}> Furigana</label></div></article>
   <div id="textOut"></div>`);
-  const run = () => {
+  let runSeq = 0;
+  const run = async () => {
     const t = $("#textIn").value; store.set("nihongoPro.text", t === SAMPLE ? "" : t);
     if (!t.trim()) { $("#textOut").innerHTML = ""; return; }
-    const toks = analyze(t), words = []; const seen = new Set(); const kj = new Map();
+    const my = ++runSeq;
+    if (!MORPH.ready && !MORPH.failed) render(t, analyze(t), "loading");
+    const raw = await MORPH.tokenize(t);
+    if (my !== runSeq || !$("#textOut")) return;
+    render(t, raw ? analyzeMorph(t, raw) : analyze(t), raw ? "full" : "basic");
+  };
+  const render = (t, toks, mode) => {
+    const words = []; const seen = new Set(); const kj = new Map();
     toks.forEach((tk) => { if (tk.t === "word" && !seen.has(tk.d.id)) { seen.add(tk.d.id); words.push(tk.d); } if (tk.t === "kanji") kj.set(tk.s, tk.k); });
     t.split("").forEach((ch) => { if (KANJI_MAP[ch]) kj.set(ch, KANJI_MAP[ch]); });
     const unknownKanji = [...new Set(t.split("").filter((ch) => isKanji(ch) && !KANJI_MAP[ch] && !words.some((w) => w.w.includes(ch))))];
-    $("#textOut").innerHTML = `<article class="content-card"><div class="reader ${ui.furigana ? "" : "no-furi"}">${furiganaHTML(t).replace(/\n/g, "<br>")}</div></article>
+    const note = mode === "loading" ? `<p class="tiny muted morph-note">⏳ Đang tải bộ phân tích tiếng Nhật đầy đủ (khoảng 18 MB, chỉ lần đầu; sau đó dùng được offline). Kết quả bên dưới là bản sơ bộ, sẽ tự cập nhật.</p>` : mode === "basic" ? `<p class="tiny muted morph-note">Không tải được bộ phân tích đầy đủ (cần mạng ở lần đầu) — đang dùng bộ phân tích cơ bản.</p>` : "";
+    $("#textOut").innerHTML = `${note}<article class="content-card"><div class="reader ${ui.furigana ? "" : "no-furi"}">${furiganaHTML(t, toks).replace(/\n/g, "<br>")}</div></article>
     <article class="content-card"><h2>Từ vựng nhận diện (${words.length})</h2>${words.length ? `<div class="table-wrap"><table class="vocab-table"><tbody>${words.map((d) => `<tr><td class="jp-cell">${readHTML(d.w)}</td><td class="read-cell">${readHTML(d.r)}</td><td>${meanHTML(d.m)}</td><td><span class="badge">${d.lv === "START" ? "入門" : d.lv}</span></td><td class="nowrap">${speakBtn(sayR(d.r, d.w))}<button class="icon-btn sm ${P.known.includes(d.id) ? "on" : ""}" data-known="${esc(d.id)}">${P.known.includes(d.id) ? "✓" : "☆"}</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Chưa nhận diện được từ nào.</p>`}</article>
     ${kj.size ? `<article class="content-card"><h2>Kanji & âm Hán Việt</h2><div class="kanji-grid">${[...kj.values()].map(kanjiTile).join("")}</div></article>` : ""}
     ${unknownKanji.length ? `<article class="content-card"><h2>Chữ chưa có trong kho</h2><p class="muted">Bấm để tra ở từ điển trực tuyến:</p><div class="toolbar">${unknownKanji.map((c) => `<a class="chip jp" target="_blank" rel="noopener" href="https://mazii.net/vi-VN/search/kanji/javi/${encodeURIComponent(c)}">${esc(c)} ↗</a>`).join("")}</div></article>` : ""}
-    <p class="tiny muted">Lưu ý: bộ phân tích dựa trên kho từ của trang (khoảng ${DICT.length} từ) và nhận diện động từ/tính từ đã chia ở mức cơ bản, nên có thể bỏ sót hoặc tách từ chưa chính xác.</p>`;
+    <p class="tiny muted">${mode === "full" ? `Tách từ và cách đọc theo bộ phân tích hình thái kuromoji (từ điển IPADIC); nghĩa tiếng Việt lấy từ kho của trang (khoảng ${DICT.length} từ). Tên riêng hiếm hoặc từ rất mới có thể vẫn đọc chưa đúng.` : `Lưu ý: bộ phân tích cơ bản dựa trên kho từ của trang (khoảng ${DICT.length} từ), có thể bỏ sót hoặc tách từ chưa chính xác.`}</p>`;
   };
   $("#textGo").onclick = run; $("#textMT").onclick = () => { let b = $("#textMTOut"); if (!b) { $("#textOut").insertAdjacentHTML("afterbegin", `<article class="content-card"><h2>Bản dịch tiếng Việt</h2><div id="textMTOut"></div>${window.mtNote || ""}</article>`); b = $("#textMTOut"); } window.mtInto(b, $("#textIn").value, "ja"); }; $("#textSay").onclick = () => { tts.stop(); tts.say($("#textIn").value); };
   $("#textFuri").onchange = (e) => { ui.furigana = e.target.checked; $(".reader")?.classList.toggle("no-furi", !ui.furigana); };
@@ -792,6 +880,7 @@ views.text = () => {
   $("#textIn").addEventListener("paste", (e) => { const it = [...(e.clipboardData?.items || [])].find((x) => x.type.startsWith("image/")); if (it) { e.preventDefault(); doOCR(it.getAsFile()); } });
   $("#textIn").addEventListener("dragover", (e) => e.preventDefault());
   $("#textIn").addEventListener("drop", (e) => { const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); doOCR(f); } });
+  MORPH.load(); // tải sẵn khi mở trang
   if (saved) run();
 };
 
@@ -1803,7 +1892,7 @@ $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("#
 $("#globalSearch").addEventListener("submit", (e) => { e.preventDefault(); const v = $("#globalQ").value.trim(); if (v) go("#/dict/" + encodeURIComponent(v)); });
 
 /* API cho features.js */
-window.NP_API = { deinflect, analyze, furi: (t) => rubyFix(qHTML(furiMark(t, "N5", true))), loadFuri, distract: DX, sayR, realAudioCard, voiceTipCard, $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
+window.NP_API = { deinflect, analyze, analyzeMorph, morphTok: (t) => MORPH.tokenize(t), furi: (t) => rubyFix(qHTML(furiMark(t, "N5", true))), loadFuri, distract: DX, sayR, realAudioCard, voiceTipCard, $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
 
 /* ---------- khởi động ---------- */
 renderTopStats(); updateIdentity(); router(); cloud.init();
