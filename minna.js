@@ -37,7 +37,10 @@ function guesses(input) {
   return [norm(t)];
 }
 /* chấm nghĩa tiếng Việt: khớp một trong các nghĩa (tách theo , ; /), bỏ phần trong ngoặc; gõ không dấu cũng được */
-const vnorm = (s, noTone) => { s = String(s).toLowerCase().normalize("NFC").replace(/[“”"'.!?…~～]/g, " ").replace(/\s+/g, " ").trim(); return noTone ? s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d") : s; };
+// dấu thanh đặt ở đâu trong âm tiết (toà / tòa, thuỷ / thủy) cũng coi là một: tách dấu thanh ra cuối âm tiết
+const TONE = /[\u0300\u0301\u0303\u0309\u0323]/g;
+const toneEnd = (s) => s.normalize("NFD").split(/(\s+)/).map((w) => { const t = (w.match(TONE) || []).join(""); return w.replace(TONE, "") + t; }).join("").normalize("NFC");
+const vnorm = (s, noTone) => { s = toneEnd(String(s).toLowerCase().normalize("NFC")).replace(/[“”"'.!?…~～]/g, " ").replace(/\s+/g, " ").trim(); return noTone ? s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d") : s; };
 function meanOk(input, m) {
   const t0 = vnorm(input); if (!t0) return false;
   const noTone = t0 === vnorm(input, true);
