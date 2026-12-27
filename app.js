@@ -600,6 +600,7 @@ views.home = () => {
    <a class="quick-card" href="#/dict"><span>🔎</span><b>Tra từ điển</b><small>Kanji, kana, romaji, tiếng Việt</small></a>
    <a class="quick-card" href="#/text"><span>📄</span><b>Phân tích văn bản</b><small>Dán đoạn văn, thêm furigana</small></a>
    <a class="quick-card" href="#/grammar"><span>文</span><b>Ngữ pháp</b><small>Cách chia, ví dụ, giải thích</small></a>
+   <a class="quick-card" href="#/minna"><span>📗</span><b>Theo sách Minna</b><small>Từ vựng, ngữ pháp, kiểm tra tự gõ theo bài</small></a>
    <a class="quick-card" href="#/reading"><span>📖</span><b>Đọc hiểu</b><small>Bài đọc theo cấp độ</small></a>
    <a class="quick-card" href="#/listening"><span>🎧</span><b>Nghe hiểu</b><small>Hội thoại có câu hỏi</small></a>
    <a class="quick-card" href="#/quiz"><span>✍️</span><b>Luyện tập JLPT</b><small>Trắc nghiệm nhanh</small></a>
@@ -1613,7 +1614,16 @@ function mergeProgress(a, b) {
   const xpBy = { ...b.xpBy }; Object.entries(a.xpBy).forEach(([k, v]) => { xpBy[k] = Math.max(v, xpBy[k] || 0); });
   const later = (a.lastStudy || "") >= (b.lastStudy || "") ? a : b, other = later === a ? b : a;
   const streak = later.lastStudy === other.lastStudy ? Math.max(a.streak || 0, b.streak || 0) : later.streak || 0;
-  return normalizeXP({ xp: 0, xpBy, streak, lastStudy: later.lastStudy || "",
+  // các trường khác (điểm phần giao tiếp, EJU, BJT, Minna…): gộp sâu — số lấy lớn hơn, mảng gộp, đối tượng gộp đệ quy
+  const KNOWN = new Set(Object.keys(freshProgress()));
+  const deep = (x, y) => {
+    if (Array.isArray(x) && Array.isArray(y)) return [...new Set([...y, ...x].map((h) => JSON.stringify(h)))].map((t) => JSON.parse(t));
+    if (x && y && typeof x === "object" && typeof y === "object") { const o = { ...y }; Object.keys(x).forEach((k) => { o[k] = k in y ? deep(x[k], y[k]) : x[k]; }); return o; }
+    if (typeof x === "number" && typeof y === "number") return Math.max(x, y);
+    return x === undefined ? y : x;
+  };
+  const extra = {}; [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !KNOWN.has(k)).forEach((k) => { extra[k] = later === a ? deep(a[k], b[k]) : deep(b[k], a[k]); });
+  return normalizeXP({ ...extra, xp: 0, xpBy, streak, lastStudy: later.lastStudy || "",
     completed: [...new Set([...a.completed, ...b.completed])], known: [...new Set([...a.known, ...b.known])], srs,
     examHistory: uniq(a.examHistory, b.examHistory, 50), quizHistory: uniq(a.quizHistory, b.quizHistory, 50), updatedAt: Date.now() });
 }
@@ -1892,7 +1902,7 @@ $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("#
 $("#globalSearch").addEventListener("submit", (e) => { e.preventDefault(); const v = $("#globalQ").value.trim(); if (v) go("#/dict/" + encodeURIComponent(v)); });
 
 /* API cho features.js */
-window.NP_API = { deinflect, analyze, analyzeMorph, morphTok: (t) => MORPH.tokenize(t), furi: (t) => rubyFix(qHTML(furiMark(t, "N5", true))), loadFuri, distract: DX, sayR, realAudioCard, voiceTipCard, $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
+window.NP_API = { GKEY, runQuiz, vocabQ, grammarQ, grammarCard, ruby, hasKanji, LEVELS, C, setNavActive: () => {}, deinflect, analyze, analyzeMorph, morphTok: (t) => MORPH.tokenize(t), furi: (t) => rubyFix(qHTML(furiMark(t, "N5", true))), loadFuri, distract: DX, sayR, realAudioCard, voiceTipCard, $, $$, esc, store, toast, openModal, DICT, KANJI_MAP, kataToHira, romajiToKana, romajiVariants, isRomaji, speakBtn, meanHTML, fold, tts, get P() { return P; }, views, router, go, main, pageHead, addXP, save, shuffle, sample, today, fmtTime, furiganaHTML };
 
 /* ---------- khởi động ---------- */
 renderTopStats(); updateIdentity(); router(); cloud.init();

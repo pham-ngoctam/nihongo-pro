@@ -520,3 +520,33 @@ button.quick-card{text-align:left;font:inherit;cursor:pointer}
 @media (max-width:600px){.kw-line{max-width:96%}.kw-jp{font-size:17px}}
 .kw-tipbox summary{cursor:pointer}.kw-tipbox[open] summary{margin-bottom:8px}
 [hidden]{display:none!important}
+/* Minna no Nihongo */
+.mn-how{font-size:14px;line-height:1.6}
+.mn-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.mn-range{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.mn-range input{width:58px;padding:7px;border:1px solid var(--line);border-radius:10px;font-size:15px}
+.mn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:14px}
+.mn-tile{display:flex;flex-direction:column;gap:2px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:inherit;text-decoration:none}
+.mn-tile:hover{border-color:var(--green2)}
+.mn-tile.done{background:#e9f8ef;border-color:#9fd9b8}
+.mn-tile small{color:#6b7c75;font-size:12px}
+.mn-score{display:flex;flex-wrap:wrap;gap:4px;font-size:11px}.mn-score i{font-style:normal;background:#f1f5f3;border-radius:6px;padding:1px 4px}
+.mn-tests{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.mn-table td{transition:background .15s}
+.mn-table.hide-m td.mn-m:not(.shown),.mn-table.hide-r td.mn-r:not(.shown),.mn-table.hide-w td.mn-w:not(.shown){color:transparent;background:repeating-linear-gradient(135deg,#e3ebe7 0 6px,#edf3f0 6px 12px);border-radius:6px;cursor:pointer;user-select:none}
+.mn-table tr.mine td:first-child{box-shadow:inset 3px 0 0 #7cc39a}
+.mn-missdot{color:#e0794f;font-size:11px;margin-left:4px}
+.mn-add summary{cursor:pointer;margin-top:10px;font-weight:600}
+.mn-addform{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.mn-addform input{flex:1 1 150px;padding:9px;border:1px solid var(--line);border-radius:10px;font-size:15px}
+.mn-card{text-align:center}
+.mn-q-lab{color:#6b7c75;font-size:14px;margin-bottom:6px}
+.mn-q-big{font-size:26px;font-weight:700;margin:6px 0 14px;line-height:1.35}
+.mn-q-big.jp{font-size:40px;font-family:var(--jp)}
+.mn-input{width:100%;font-size:22px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;text-align:center;font-family:var(--jp)}
+.mn-input:focus{outline:none;border-color:var(--green2)}
+.mn-prev{min-height:20px;margin:6px 0}
+.mn-btns{justify-content:center}
+.mn-fb{font-weight:700;margin:12px 0 6px}.mn-fb.ok{color:#14915d}.mn-fb.bad{color:#c24d4d}
+.mn-ans{background:#f6faf8;border-radius:12px;padding:10px;margin:6px 0}
+.mn-ans-w{font-size:26px}
+.mn-stat{margin:6px 0}
