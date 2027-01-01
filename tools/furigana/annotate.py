@@ -234,11 +234,38 @@ def phrase_fix(s, a):
             st = s.find(key, st + 1)
     return sorted(a)
 
+PHR.update({'何時ごろ': [('何時', 'なんじ')], '重そう': [('重', 'おも')], '国へ': [('国', 'くに')], '国に': [('国', 'くに')], '国で': [('国', 'くに')],
+            '国から': [('国', 'くに')], '国の': [('国', 'くに')]})
+# Sửa theo vị trí (regex): ngày trong tuần viết kana (月よう日), viết tắt trong bảng giờ (火・金, 月～金), lựa chọn rời (1 本 2 …)
+DAY = {'月': 'げつ', '火': 'か', '水': 'すい', '木': 'もく', '金': 'きん', '土': 'ど', '日': 'にち'}
+def ctx_fix(s, a):
+    rep = {}
+    for m in re.finditer(r'([月火水木金土日])よう(日)', s):
+        rep[m.start(1)] = DAY[m.group(1)]; rep[m.start(2)] = 'び'
+    for m in re.finditer(r'[月火水木金土日]', s):
+        i = m.start(); pv = s[i - 1] if i else ''; nx = s[i + 1] if i + 1 < len(s) else ''
+        if pv and (pv in NUMCH or is_kanji(pv)): continue  # 1月・2月, 毎日～ → không phải thứ
+        if (nx and nx in '・～') or (pv and pv in '・～―') or (pv == '　' and nx in ('　', '')):
+            rep.setdefault(i, DAY[m.group()])
+    for m in re.finditer(r'(?:^|[　 ])[1-4][ 　]([上本人])(?=[ 　…]|$)', s):
+        rep[m.end(1) - 1] = {'上': 'うえ', '本': 'ほん', '人': 'ひと'}[m.group(1)]
+    for m in re.finditer(r'今(?=[ 　、])', s): rep.setdefault(m.start(), 'いま')
+    if not rep: return a
+    out = []
+    for x in a:
+        o, L, r, lv = x
+        if L == 1 and o in rep: out.append((o, 1, rep.pop(o), lv))
+        elif any(o <= p < o + L for p in rep) and all(is_kanji(c) for c in s[o:o + L]) and all(p in rep for p in range(o, o + L)):
+            out += [(p, 1, rep.pop(p), lv) for p in range(o, o + L)]
+        else: out.append(x)
+    return sorted(out)
+
 out = {}
 for s in D['strings']:
     a = annotate(s)
     a = [(o, L, FIX.get(s[o:o + L], r), lv) for o, L, r, lv in a]
     a = phrase_fix(s, a)
+    a = ctx_fix(s, a)
     if a: out[cyrb53(s)] = ';'.join(f'{o},{L},{r},{lv}' for o, L, r, lv in a)
 with open(OUT, 'w', encoding='utf-8') as f:
     f.write('/* Furigana cho đề thi thử — tạo bằng tools/furigana (MeCab/UniDic). Không sửa tay. */\nwindow.NP_FURI=' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n')

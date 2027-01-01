@@ -1511,7 +1511,7 @@ function examScreen(opt) {
     g.items.forEach((k, i) => {
       const q = S.qs[k];
       if (q.inst && q.inst !== inst) { html += `<p class="exam-inst">${qF(q.inst, LV)}</p>`; inst = q.inst; }
-      if (i === 0 && q.rei) html += `<div class="rei"><b>（れい）</b>${qF(q.rei, LV)}</div>`;
+      if (i === 0 && q.rei) html += `<div class="rei"><b>（れい）</b>${noChoiceFuri(q) ? qHTML(q.rei) : qF(q.rei, LV)}</div>`;
       if (q.passage && q.passage !== pass) { html += `<div class="exam-passage">${qF(q.passage, LV)}</div>`; pass = q.passage; }
       html += qBlock(q, k);
     });
